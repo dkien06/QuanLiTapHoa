@@ -17,7 +17,7 @@ class OrderRepository:
     ) -> Optional[StoreInventory]:
         query = (
             select(StoreInventory)
-            .with_for_update()
+            .with_for_update(of=StoreInventory)
             .options(joinedload(StoreInventory.product))
             .where(
                 StoreInventory.store_id == store_id,

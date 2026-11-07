@@ -1,7 +1,50 @@
 import type { Product, SaleOrderDraft, BankConfig, CreateOrderResult } from '../types/pos';
-import { MOCK_BANK_CONFIG } from '../mock/mockConfig';
+import { MOCK_BANK_CONFIG, MOCK_MODE, requireMockMode } from '../mock/mockConfig';
 import { MOCK_ACTIVE_PRODUCTS } from '../mock/mockProducts';
-import { requireMockMode } from '../mock/mockConfig';
+import api from './api';
+
+interface InventorySuggestionApiItem {
+  product_id: string;
+  barcode: string;
+  name: string;
+  unit: string | null;
+  selling_price: number | string;
+  stock_quantity: number;
+  category_name: string | null;
+  image_url: string | null;
+}
+
+interface InventorySuggestionApiResponse {
+  items: InventorySuggestionApiItem[];
+  count: number;
+}
+
+interface CheckoutApiResponse {
+  id: string;
+  store_id: string;
+  cashier_id: string;
+  total_amount: number | string;
+  discount_amount: number | string;
+  payment_method: 'CASH' | 'TRANSFER';
+  created_at: string;
+  items: Array<{
+    product_id: string;
+    quantity: number;
+    unit_price: number | string;
+    unit_cost: number | string;
+  }>;
+}
+
+const mapSuggestion = (item: InventorySuggestionApiItem): Product => ({
+  id: item.product_id,
+  barcode: item.barcode,
+  name: item.name,
+  unit: 'sản phẩm',
+  price: Number(item.selling_price),
+  stockQuantity: item.stock_quantity,
+  categoryName: item.category_name || undefined,
+  imageUrl: item.image_url || undefined,
+});
 
 // Re-export từ mockConfig để các module khác vẫn có thể import qua posService
 export const DEFAULT_BANK_CONFIG: BankConfig = MOCK_BANK_CONFIG;
@@ -44,27 +87,41 @@ export const playScannerBeep = () => {
 };
 
 export const posService = {
-  // Lấy toàn bộ danh sách sản phẩm mock
+  // Quick-pick mẫu chỉ xuất hiện trong mock mode.
   getAllProducts(): Product[] {
-    requireMockMode('POS');
-    return MOCK_ACTIVE_PRODUCTS;
+    return MOCK_MODE ? MOCK_ACTIVE_PRODUCTS.map((product) => ({ ...product, unit: 'sản phẩm' })) : [];
   },
 
   // Tìm sản phẩm chính xác theo mã barcode
-  findProductByBarcode(barcode: string): Product | null {
-    requireMockMode('Tìm sản phẩm POS');
+  async findProductByBarcode(barcode: string): Promise<Product | null> {
     const trimmed = barcode.trim().toLowerCase();
     if (!trimmed) return null;
-    return (
-      MOCK_ACTIVE_PRODUCTS.find((p) => p.barcode.toLowerCase() === trimmed) || null
+    if (MOCK_MODE) {
+      const product = MOCK_ACTIVE_PRODUCTS.find((p) => p.barcode.toLowerCase() === trimmed);
+      return product ? { ...product, unit: 'sản phẩm' } : null;
+    }
+
+    const response = await api.get<InventorySuggestionApiResponse>('/inventory/suggestions', {
+      params: { search: barcode.trim(), limit: 5 },
+    });
+    const exactMatch = response.data.items.find(
+      (item) => item.barcode.toLowerCase() === trimmed
     );
+    return exactMatch ? mapSuggestion(exactMatch) : null;
   },
 
   // Tìm kiếm theo từ khóa (tên hoặc barcode - hỗ trợ cả tiếng Việt không dấu)
-  searchProducts(keyword: string): Product[] {
-    requireMockMode('Tìm kiếm POS');
+  async searchProducts(keyword: string, signal?: AbortSignal): Promise<Product[]> {
     const query = keyword.trim().toLowerCase();
     if (!query) return [];
+    if (!MOCK_MODE) {
+      const response = await api.get<InventorySuggestionApiResponse>('/inventory/suggestions', {
+        params: { search: keyword.trim(), limit: 5 },
+        signal,
+      });
+      return response.data.items.map(mapSuggestion);
+    }
+
     const normalizedQuery = query.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
     return MOCK_ACTIVE_PRODUCTS.filter((p) => {
       const nameLower = p.name.toLowerCase();
@@ -76,12 +133,58 @@ export const posService = {
         p.barcode.toLowerCase().includes(query) ||
         catNorm.includes(normalizedQuery)
       );
-    });
+    }).slice(0, 5).map((product) => ({ ...product, unit: 'sản phẩm' }));
   },
 
   // Lưu và xử lý đơn hàng bán lẻ POS
   async createSalesOrder(order: SaleOrderDraft): Promise<CreateOrderResult> {
-    requireMockMode('Tạo đơn POS');
+    if (!MOCK_MODE) {
+      const response = await api.post<CheckoutApiResponse>('/orders/checkout', {
+        items: order.items.map((item) => ({
+          product_id: item.productId,
+          quantity: item.quantity,
+        })),
+        payment_method: order.paymentMethod === 'CASH' ? 'CASH' : 'TRANSFER',
+        discount_amount: order.summary.discountAmount,
+    });
+      const data = response.data;
+      const serverItems = new Map(data.items.map((item) => [item.product_id, item]));
+      const items = order.items.map((item) => {
+        const savedItem = serverItems.get(item.productId);
+        const price = savedItem ? Number(savedItem.unit_price) : item.price;
+        return {
+          ...item,
+          price,
+          subtotal: price * item.quantity,
+          stockQuantity: Math.max(0, item.stockQuantity - item.quantity),
+        };
+      });
+      const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+      const finalTotal = Number(data.total_amount);
+      const discountAmount = Number(data.discount_amount);
+      const finalOrder: SaleOrderDraft = {
+        ...order,
+        id: data.id,
+        orderCode: data.id,
+        createdAt: data.created_at,
+        items,
+        summary: {
+          ...order.summary,
+          subtotal,
+          discountAmount,
+          finalTotal,
+          changeAmount: order.paymentMethod === 'CASH'
+            ? Math.max(0, order.summary.customerPaid - finalTotal)
+            : 0,
+        },
+        paymentMethod: data.payment_method,
+        bankInfo: undefined,
+        qrPayloadUrl: undefined,
+      };
+
+      return { success: true, message: 'Thanh toán đơn hàng thành công!', order: finalOrder };
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 350));
 
     // Đảm bảo thông tin ngân hàng và link VietQR

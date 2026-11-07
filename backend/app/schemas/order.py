@@ -12,6 +12,7 @@ class CheckoutItemRequest(BaseModel):
 class CheckoutRequest(BaseModel):
     items: List[CheckoutItemRequest] = Field(..., min_length=1, description="Giỏ hàng có ít nhất 1 món")
     payment_method: PaymentMethod = Field(default=PaymentMethod.CASH, description="CASH hoặc TRANSFER")
+    discount_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
 
 
 class OrderItemResponse(BaseModel):
@@ -27,6 +28,7 @@ class OrderResponse(BaseModel):
     store_id: uuid.UUID
     cashier_id: uuid.UUID
     total_amount: Decimal
+    discount_amount: Decimal
     payment_method: PaymentMethod
     created_at: datetime
     items: List[OrderItemResponse]

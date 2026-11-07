@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import type { Product } from '../../types/pos';
 import { posService, playScannerBeep } from '../../services/posService';
+import { MOCK_MODE } from '../../mock/mockConfig';
 import { Barcode, Search, AlertCircle, Sparkles, CheckCircle2 } from 'lucide-react';
 
 export interface BarcodeScannerInputRef {
@@ -37,17 +38,42 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
       inputRef.current?.focus();
     }, []);
 
+    useEffect(() => {
+      const query = inputValue.trim();
+      if (!query) return;
+
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => {
+        posService.searchProducts(query, controller.signal)
+          .then((results) => {
+            if (controller.signal.aborted) return;
+            setSearchResults(results);
+            setIsDropdownOpen(true);
+          })
+          .catch((error: unknown) => {
+            if (controller.signal.aborted) return;
+            setSearchResults([]);
+            setIsDropdownOpen(true);
+            setFeedbackMessage({
+              type: 'error',
+              text: error instanceof Error ? error.message : 'Không thể tìm sản phẩm trong kho.',
+            });
+          });
+      }, MOCK_MODE ? 0 : 220);
+
+      return () => {
+        window.clearTimeout(timer);
+        controller.abort();
+      };
+    }, [inputValue]);
+
     // Cập nhật live search trực tiếp khi người dùng gõ
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const val = e.target.value;
-      setInputValue(val);
-      if (!val.trim()) {
+      const value = e.target.value;
+      setInputValue(value);
+      if (!value.trim()) {
         setSearchResults([]);
         setIsDropdownOpen(false);
-      } else {
-        const results = posService.searchProducts(val);
-        setSearchResults(results);
-        setIsDropdownOpen(true);
       }
     };
 
@@ -79,37 +105,48 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
       }, 2500);
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const query = inputValue.trim();
-        if (!query) return;
+    const addMatchingProduct = async () => {
+      const query = inputValue.trim();
+      if (!query) return;
 
-        // 1. Thử tìm kiếm chính xác bằng barcode
-        const matchedByBarcode = posService.findProductByBarcode(query);
-        if (matchedByBarcode) {
-          handleSelectProduct(matchedByBarcode);
+      try {
+        const exactBarcodeMatch = await posService.findProductByBarcode(query);
+        if (exactBarcodeMatch) {
+          handleSelectProduct(exactBarcodeMatch);
           return;
         }
 
-        // 2. Nếu có danh sách kết quả live search, lấy kết quả đầu tiên
-        if (searchResults.length > 0) {
-          handleSelectProduct(searchResults[0]);
+        const matches = searchResults.length > 0
+          ? searchResults
+          : await posService.searchProducts(query);
+        if (matches.length > 0) {
+          handleSelectProduct(matches[0]);
           return;
         }
 
-        // 3. Không tìm thấy sản phẩm nào
         setFeedbackMessage({
           type: 'error',
           text: `Không tìm thấy sản phẩm với mã hoặc từ khóa "${query}"`,
         });
+      } catch (error: unknown) {
+        setFeedbackMessage({
+          type: 'error',
+          text: error instanceof Error ? error.message : 'Không thể tìm sản phẩm trong kho.',
+        });
+      }
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void addMatchingProduct();
       } else if (e.key === 'Escape') {
         setIsDropdownOpen(false);
       }
     };
 
     // Danh sách 4 sản phẩm mẫu phổ biến để test nhanh
-    const sampleProducts = posService.getAllProducts().slice(0, 5);
+    const sampleProducts = MOCK_MODE ? posService.getAllProducts().slice(0, 5) : [];
 
     return (
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3 relative">
@@ -155,10 +192,7 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
             <button
               type="button"
               onClick={() => {
-                const query = inputValue.trim();
-                if (!query) return;
-                const match = posService.findProductByBarcode(query) || searchResults[0];
-                if (match) handleSelectProduct(match);
+                void addMatchingProduct();
               }}
               className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-md shadow-xs transition cursor-pointer"
             >
@@ -167,11 +201,11 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
           </div>
 
           {/* Live Search Dropdown */}
-          {isDropdownOpen && searchResults.length > 0 && (
+          {isDropdownOpen && inputValue.trim() && (
             <div className="absolute z-30 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden max-h-64 overflow-y-auto divide-y divide-slate-100">
               <div className="px-3 py-1.5 bg-slate-50 text-xs font-semibold text-slate-600 flex justify-between">
                 <span>Gợi ý tìm kiếm ({searchResults.length} kết quả)</span>
-                <span>Nhấn Enter để chọn</span>
+                {searchResults.length > 0 && <span>Nhấn Enter để chọn</span>}
               </div>
               {searchResults.map((product) => (
                 <button
@@ -205,6 +239,9 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
                   </div>
                 </button>
               ))}
+              {searchResults.length === 0 && (
+                <p className="px-3.5 py-3 text-xs text-slate-500">Không tìm thấy sản phẩm phù hợp.</p>
+              )}
             </div>
           )}
         </div>
@@ -230,7 +267,7 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
         )}
 
         {/* Sản phẩm mẫu nhanh cho thu ngân / test máy quét */}
-        <div className="pt-1">
+        {sampleProducts.length > 0 && <div className="pt-1">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-2">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             <span>Chọn nhanh mặt hàng mẫu:</span>
@@ -250,7 +287,7 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
     );
   }

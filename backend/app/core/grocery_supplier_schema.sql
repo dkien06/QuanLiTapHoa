@@ -39,21 +39,27 @@ CREATE TABLE admin_users (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
-CREATE TABLE products (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  barcode varchar(50) NOT NULL UNIQUE,
-  original_name varchar(255) NOT NULL,
-  image_url text,
-  description text,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
 CREATE TABLE categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code varchar(50) NOT NULL UNIQUE,
   name varchar(100) NOT NULL
 );
+CREATE TABLE products (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    barcode varchar(50) NOT NULL UNIQUE,
+    original_name varchar(255) NOT NULL,
+    image_url text,
+    description text,
+    category_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT fk_products_category
+        FOREIGN KEY (category_id)
+        REFERENCES categories(id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
+);
+
 
 CREATE TABLE store_categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -140,6 +146,7 @@ CREATE TABLE sales_orders (
   store_id uuid NOT NULL REFERENCES stores(id),
   cashier_id uuid NOT NULL,
   total_amount numeric(14, 2) NOT NULL CHECK (total_amount >= 0),
+  discount_amount numeric(14, 2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
   payment_method payment_method NOT NULL DEFAULT 'CASH',
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT fk_sale_cashier_same_store

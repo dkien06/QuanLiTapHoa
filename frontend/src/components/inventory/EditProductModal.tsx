@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { InventoryProduct, UpdateProductPayload } from '../../types/inventory';
+import type { StoreCategory } from '../../types/inventory';
 import {
   X,
   Save,
@@ -13,7 +14,8 @@ interface EditProductModalProps {
   product: InventoryProduct | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (id: string, payload: UpdateProductPayload) => void;
+  onSave: (id: string, payload: UpdateProductPayload) => void | Promise<void>;
+  categories: StoreCategory[];
 }
 
 export const EditProductModal: React.FC<EditProductModalProps> = ({
@@ -21,15 +23,19 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  categories,
 }) => {
   const [sellingPriceInput, setSellingPriceInput] = useState<string>('');
   const [minAlertInput, setMinAlertInput] = useState<string>('');
+  const [categoryId, setCategoryId] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (product && isOpen) {
       setSellingPriceInput(product.sellingPrice.toString());
       setMinAlertInput(product.minStockAlert.toString());
+      setCategoryId(product.categoryId || product.categoryName || '');
       setErrorMsg(null);
     }
   }, [product, isOpen]);
@@ -45,7 +51,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     costPrice > 0 ? Math.round((profitPerItem / costPrice) * 100) : 0;
   const isLoss = profitPerItem < 0;
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sellingPrice < 0) {
       setErrorMsg('Giá bán niêm yết không được nhỏ hơn 0 đ.');
@@ -56,11 +62,17 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       return;
     }
 
-    onSave(product.id, {
-      sellingPrice,
-      minStockAlert,
-    });
-    onClose();
+    setIsSaving(true);
+    setErrorMsg(null);
+    try {
+      await onSave(product.id, { sellingPrice, minStockAlert, categoryId: categoryId || null });
+      onClose();
+    } catch (error) {
+      const message = error as { response?: { data?: { detail?: string } }; message?: string };
+      setErrorMsg(message.response?.data?.detail || message.message || 'Không thể lưu thay đổi.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -71,7 +83,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs"
       onKeyDown={handleKeyDown}
     >
       <div className="bg-white w-full max-w-lg rounded-xl shadow-xl border border-slate-200 overflow-hidden flex flex-col">
@@ -101,7 +113,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleFormSubmit}>
+        <form onSubmit={(event) => void handleFormSubmit(event)}>
           <div className="p-4 sm:p-5 space-y-4">
             {/* Tên sản phẩm & Thông tin cố định */}
             <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5">
@@ -124,6 +136,15 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                   </strong>
                 </span>
               </div>
+            </div>
+
+            {/* Trường 1: Giá bán lẻ niêm yết */}
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">Danh mục sản phẩm:</label>
+              <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm">
+                <option value="">Chưa phân loại</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
             </div>
 
             {/* Trường 1: Giá bán lẻ niêm yết */}
@@ -228,10 +249,11 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
 
             <button
               type="submit"
+              disabled={isSaving}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer flex items-center gap-1.5 active:translate-y-0.5"
             >
               <Save className="w-4 h-4" />
-              <span>Lưu Thay Đổi (Enter)</span>
+              <span>{isSaving ? 'Đang lưu...' : 'Lưu Thay Đổi (Enter)'}</span>
             </button>
           </div>
         </form>

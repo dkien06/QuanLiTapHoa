@@ -21,7 +21,7 @@ class OrderService:
         self, current_user: User, data: CheckoutRequest
     ) -> OrderResponse:
         store_id = current_user.store_id
-        total_amount = Decimal("0.00")
+        subtotal_amount = Decimal("0.00")
         order_items: List[SalesOrderItem] = []
         low_stock_notis: List[Notification]= []
 
@@ -29,6 +29,7 @@ class OrderService:
             store_id = store_id,
             cashier_id=current_user.id,
             total_amount=Decimal("0.00"), #Tạm thời để 0, tính xong sẽ gán lại
+            discount_amount=Decimal("0.00"),
             payment_method = data.payment_method
         )
 
@@ -54,7 +55,7 @@ class OrderService:
 
             unit_price = inventory.selling_price
             unit_cost = inventory.cost_price
-            total_amount += unit_price * item.quantity
+            subtotal_amount += unit_price * item.quantity
 
             sales_order_item = SalesOrderItem(
                 sales_order_id = sales_order.id,
@@ -78,7 +79,14 @@ class OrderService:
                 )
                 low_stock_notis.append(noti)
 
-        sales_order.total_amount = total_amount
+        if data.discount_amount > subtotal_amount:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Mức giảm giá không được lớn hơn tổng tiền hàng.",
+            )
+
+        sales_order.discount_amount = data.discount_amount
+        sales_order.total_amount = subtotal_amount - data.discount_amount
         self.order_repo.add_order_items(order_items)
 
         if low_stock_notis:
@@ -92,6 +100,7 @@ class OrderService:
             store_id=sales_order.store_id,
             cashier_id=sales_order.cashier_id,
             total_amount=sales_order.total_amount,
+            discount_amount=sales_order.discount_amount,
             payment_method=sales_order.payment_method,
             created_at=sales_order.created_at,
             items=[

@@ -1,4 +1,3 @@
-import re
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Optional, List
@@ -16,29 +15,8 @@ from app.schemas.analytics import (
 
 
 def _detect_unit(product_name: str) -> str:
-    """Tự động suy luận đơn vị tính từ tên sản phẩm hoặc quy cách"""
-    name_lower = product_name.lower()
-    if "thùng" in name_lower:
-        return "Thùng"
-    elif "lốc" in name_lower:
-        return "Lốc"
-    elif "vỉ" in name_lower:
-        return "Vỉ"
-    elif "chai" in name_lower:
-        return "Chai"
-    elif "túi" in name_lower:
-        return "Túi"
-    elif "hộp" in name_lower:
-        return "Hộp"
-    elif "lon" in name_lower:
-        return "Lon"
-    elif "gói" in name_lower:
-        return "Gói"
-    elif "kg" in name_lower:
-        return "Kg"
-    elif "bịch" in name_lower:
-        return "Bịch"
-    return "Món"
+    """Use a generic display unit because products no longer store a unit."""
+    return "Sản phẩm"
 
 
 class AnalyticsService:

@@ -1,0 +1,87 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class InventorySuggestionItem(BaseModel):
+    product_id: uuid.UUID
+    barcode: str
+    name: str
+    unit: Optional[str] = None
+    selling_price: Decimal
+    stock_quantity: int
+    category_name: Optional[str] = None
+    image_url: Optional[str] = None
+
+
+class InventorySuggestionResponse(BaseModel):
+    items: List[InventorySuggestionItem]
+    count: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class InventoryListItem(BaseModel):
+    product_id: uuid.UUID
+    barcode: str
+    name: str
+    unit: Optional[str] = None
+    category_id: Optional[uuid.UUID] = None
+    category_name: Optional[str] = None
+    image_url: Optional[str] = None
+    stock_quantity: int
+    cost_price: Decimal
+    selling_price: Decimal
+    min_stock_alert: int
+    status: str
+    updated_at: datetime
+
+
+class InventoryStatsResponse(BaseModel):
+    total_products: int
+    total_stock_quantity: int
+    low_stock_count: int
+    critical_count: int
+    total_cost_value: Decimal
+    total_retail_value: Decimal
+
+
+class InventoryListResponse(BaseModel):
+    items: List[InventoryListItem]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+    categories: List[str]
+    stats: InventoryStatsResponse
+
+
+class InventoryUpdateRequest(BaseModel):
+    selling_price: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    min_stock_alert: int = Field(ge=0)
+    category_id: Optional[uuid.UUID] = None
+
+
+class StoreCategoryItem(BaseModel):
+    id: uuid.UUID
+    name: str
+    product_count: int = 0
+
+
+class StoreCategoryListResponse(BaseModel):
+    items: List[StoreCategoryItem]
+
+
+class StoreCategoryCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class StoreCategoryUpdateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class StoreCategoryDeleteRequest(BaseModel):
+    move_to_category_id: Optional[uuid.UUID] = None

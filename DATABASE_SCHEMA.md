@@ -126,14 +126,15 @@ Chủ tiệm gửi yêu cầu đề xuất ánh xạ danh mục nội bộ (`sto
 ## 7. Bảng `products` (Master Data sản phẩm dùng chung)
 Kho sản phẩm dùng chung toàn sàn, định danh duy nhất qua mã vạch (Barcode) chuẩn GS1/EAN.
 
-| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Khóa chính |
-| `barcode` | VARCHAR(50) | UNIQUE, NOT NULL | Mã vạch tra cứu sản phẩm |
+| Tên cột         | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú         |
+|:----------------| :--- | :--- |:--------------------------|
+| `id`            | UUID | PK, DEFAULT `gen_random_uuid()` | Khóa chính                |
+| `barcode`       | VARCHAR(50) | UNIQUE, NOT NULL | Mã vạch tra cứu sản phẩm  |
 | `original_name` | VARCHAR(255) | NOT NULL | Tên chuẩn từ nhà sản xuất |
-| `image_url` | TEXT | NULL | Đường dẫn ảnh sản phẩm |
-| `description` | TEXT | NULL | Thông tin mô tả chi tiết |
-| `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo sản phẩm |
+| `image_url`     | TEXT | NULL | Đường dẫn ảnh sản phẩm    |
+| `category_id`   | TEXT | NULL | id cua danh muc           |
+| `description`   | TEXT | NULL | Thông tin mô tả chi tiết  |
+| `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo sản phẩm    |
 
 ---
 
@@ -199,14 +200,15 @@ Theo dõi hợp đồng đặt hàng từ tiệm tạp hóa gửi tới nhà cun
 Lưu giao dịch bán hàng trực tiếp tại quầy tiệm tạp hóa.
 
 ### `sales_orders`
-| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Mã hóa đơn POS |
-| `store_id` | UUID | FK -> `stores(id)`, NOT NULL | Cửa hàng thực hiện giao dịch |
-| `cashier_id` | UUID | NOT NULL | Thu ngân lập hóa đơn |
-| `total_amount` | NUMERIC(14, 2) | NOT NULL, CHECK (`total_amount >= 0`) | Tổng số tiền khách thanh toán |
-| `payment_method` | `payment_method`| NOT NULL, DEFAULT `'CASH'` | Hình thức: `'CASH'` (Tiền mặt) hoặc `'TRANSFER'` (Chuyển khoản) |
-| `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm hoàn tất hóa đơn |
+| Tên cột           | Kiểu dữ liệu | Ràng buộc                                | Ý nghĩa / Ghi chú                                               |
+|:------------------| :--- |:-----------------------------------------|:----------------------------------------------------------------|
+| `id`              | UUID | PK, DEFAULT `gen_random_uuid()`          | Mã hóa đơn POS                                                  |
+| `store_id`        | UUID | FK -> `stores(id)`, NOT NULL             | Cửa hàng thực hiện giao dịch                                    |
+| `cashier_id`      | UUID | NOT NULL                                 | Thu ngân lập hóa đơn                                            |
+| `total_amount`    | NUMERIC(14, 2) | NOT NULL, CHECK (`total_amount >= 0`)    | Tổng số tiền khách thanh toán                                   |
+| `discount_amount` | NUMERIC(14, 2) | NOT NULL, CHECK (`discount_amount >= 0`) | Tổng số tiền giảm giá                                           |
+| `payment_method`  | `payment_method`| NOT NULL, DEFAULT `'CASH'`               | Hình thức: `'CASH'` (Tiền mặt) hoặc `'TRANSFER'` (Chuyển khoản) |
+| `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT `now()`                | Thời điểm hoàn tất hóa đơn                                      |
 
 * **Ràng buộc:**
   * `CONSTRAINT fk_sale_cashier_same_store FOREIGN KEY (store_id, cashier_id) REFERENCES users(store_id, id)`: Thu ngân phải thuộc biên chế của chính tiệm bán lẻ.

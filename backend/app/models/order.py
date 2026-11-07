@@ -119,6 +119,9 @@ class SalesOrder(Base):
     )
     cashier_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2), default=Decimal("0.00"), server_default=text("0"), nullable=False
+    )
     payment_method: Mapped[PaymentMethod] = mapped_column(
         ENUM(PaymentMethod, name="payment_method", create_type=False),
         default=PaymentMethod.CASH,

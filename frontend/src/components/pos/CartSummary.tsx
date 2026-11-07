@@ -7,6 +7,7 @@ interface CartSummaryProps {
   onUpdateDiscount: (discount: number, type: DiscountType) => void;
   onCheckout: () => void;
   isDisabled: boolean;
+  allowTransfer?: boolean;
 }
 
 export const CartSummary: React.FC<CartSummaryProps> = ({
@@ -14,6 +15,7 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
   onUpdateDiscount,
   onCheckout,
   isDisabled,
+  allowTransfer = true,
 }) => {
   const [discountInput, setDiscountInput] = useState<string>('0');
   const [discountType, setDiscountType] = useState<DiscountType>('FIXED');
@@ -115,9 +117,9 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200">
             <Banknote className="w-3.5 h-3.5 text-blue-600" /> Tiền mặt
           </span>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+          {allowTransfer && <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200">
             <QrCode className="w-3.5 h-3.5 text-emerald-600" /> VietQR
-          </span>
+          </span>}
         </div>
       </div>
 
