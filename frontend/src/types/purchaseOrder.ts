@@ -16,6 +16,8 @@ export interface SupplierProduct {
   suggestedRetailPrice?: number; // Giá bán lẻ đề xuất
   minOrderQuantity: number; // Số lượng đặt tối thiểu (vd: 10, 24, 30)
   categoryName: string;
+  description?: string;
+  imageUrl?: string | null;
 }
 
 export interface Supplier {
@@ -56,6 +58,8 @@ export interface PurchaseOrderRecord {
   statusLabel: string;
   supplierId?: string;
   supplierName: string;
+  retailerName?: string;
+  retailerPhone?: string;
   items: Array<{
     productId?: string;
     barcode: string;

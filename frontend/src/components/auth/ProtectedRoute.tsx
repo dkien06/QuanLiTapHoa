@@ -56,7 +56,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   }
 
   // Dashboard, POS, and inventory APIs are wired; purchase-order APIs are not.
-  if (!MOCK_MODE && location.pathname !== '/dashboard' && location.pathname !== '/pos' && location.pathname !== '/inventory') {
+  if (location.pathname.startsWith('/supplier/')) {
+    const user = authService.getStoredUser();
+    if (user?.storeType !== 'SUPPLIER' || user.role !== 'OWNER') return <Navigate to="/dashboard" replace />;
+  }
+  if (location.pathname.startsWith('/store/')) {
+    const user = authService.getStoredUser();
+    if (user?.storeType !== 'GROCERY') return <Navigate to="/dashboard" replace />;
+  }
+  if (!MOCK_MODE && !location.pathname.startsWith('/supplier/') && location.pathname !== '/dashboard' && location.pathname !== '/pos' && location.pathname !== '/inventory') {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <section className="max-w-lg rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">

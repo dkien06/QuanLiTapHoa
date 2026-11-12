@@ -71,7 +71,7 @@ export const authService = {
       }
 
       const mockUser: User = {
-        ...MOCK_USERS[MOCK_ACTIVE_USER_INDEX],
+        ...(MOCK_USERS.find((user) => user.username === credentials.username) || MOCK_USERS[MOCK_ACTIVE_USER_INDEX]),
         username: credentials.username || MOCK_USERS[MOCK_ACTIVE_USER_INDEX].username,
       };
 

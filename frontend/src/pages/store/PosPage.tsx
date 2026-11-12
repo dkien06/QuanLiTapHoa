@@ -8,18 +8,18 @@ import type {
   PaymentMethod,
   BankConfig,
   SaleOrderDraft,
-} from '../types/pos';
-import { authService } from '../services/authService';
-import { posService } from '../services/posService';
-import { MOCK_DEFAULT_USER, MOCK_MODE } from '../mock/mockConfig';
+} from '../../types/pos';
+import { authService } from '../../services/authService';
+import { posService } from '../../services/posService';
+import { MOCK_DEFAULT_USER, MOCK_MODE } from '../../mock/mockConfig';
 import {
   BarcodeScannerInput,
   type BarcodeScannerInputRef,
-} from '../components/pos/BarcodeScannerInput';
-import { CartTable } from '../components/pos/CartTable';
-import { CartSummary } from '../components/pos/CartSummary';
-import { CheckoutModal } from '../components/pos/CheckoutModal';
-import { ReceiptPreviewModal } from '../components/pos/ReceiptPreviewModal';
+} from '../../components/pos/BarcodeScannerInput';
+import { CartTable } from '../../components/pos/CartTable';
+import { CartSummary } from '../../components/pos/CartSummary';
+import { CheckoutModal } from '../../components/pos/CheckoutModal';
+import { ReceiptPreviewModal } from '../../components/pos/ReceiptPreviewModal';
 import {
   Store,
   Clock,

@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { InventoryProduct, UpdateProductPayload, StoreCategory } from '../types/inventory';
-import { inventoryService } from '../services/inventoryService';
-import { authService } from '../services/authService';
-import { InventoryFilterBar } from '../components/inventory/InventoryFilterBar';
-import { InventoryTable } from '../components/inventory/InventoryTable';
-import { EditProductModal } from '../components/inventory/EditProductModal';
-import { CreatePurchaseOrderModal } from '../components/inventory/CreatePurchaseOrderModal';
-import { PurchaseOrderList } from '../components/inventory/PurchaseOrderList';
-import { purchaseOrderService } from '../services/purchaseOrderService';
-import { MOCK_DEFAULT_USER, MOCK_MODE } from '../mock/mockConfig';
+import type { InventoryProduct, UpdateProductPayload, StoreCategory } from '../../types/inventory';
+import { inventoryService } from '../../services/inventoryService';
+import { authService } from '../../services/authService';
+import { InventoryFilterBar } from '../../components/inventory/InventoryFilterBar';
+import { InventoryTable } from '../../components/inventory/InventoryTable';
+import { EditProductModal } from '../../components/inventory/EditProductModal';
+import { CreatePurchaseOrderModal } from '../../components/inventory/CreatePurchaseOrderModal';
+import { PurchaseOrderList } from '../../components/inventory/PurchaseOrderList';
+import { purchaseOrderService } from '../../services/purchaseOrderService';
+import { MOCK_DEFAULT_USER, MOCK_MODE } from '../../mock/mockConfig';
 import {
   ArrowLeft,
   ShoppingCart,

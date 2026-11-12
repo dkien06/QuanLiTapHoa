@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
 import { PurchaseOrderDetailModal } from './PurchaseOrderDetailModal';
+import { OrderStatusSwitch, ORDER_TRACKING_STATUSES } from '../orders/OrderStatusSwitch';
+import { PurchaseOrderCard } from '../orders/PurchaseOrderCard';
 import {
   ClipboardList,
   Clock,
@@ -21,15 +23,18 @@ import {
 interface PurchaseOrderListProps {
   onOpenCreatePOModal?: () => void;
   onOrderReceivedSuccess?: (orderCode: string) => void;
+  trackingMode?: boolean;
 }
 
 export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   onOpenCreatePOModal,
   onOrderReceivedSuccess,
+  trackingMode = false,
 }) => {
-  const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
+  const [selectedStatus, setSelectedStatus] = useState<string>(trackingMode ? 'PENDING' : 'ALL');
   const [keyword, setKeyword] = useState<string>('');
   const [orders, setOrders] = useState<PurchaseOrderRecord[]>([]);
+  const [allOrders, setAllOrders] = useState<PurchaseOrderRecord[]>(() => purchaseOrderService.getOrderHistory());
   const [stats, setStats] = useState(() => purchaseOrderService.getOrderStats());
 
   // Pagination
@@ -53,6 +58,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
       keyword,
     });
     setOrders(filtered);
+    setAllOrders(purchaseOrderService.getOrderHistory());
     setStats(purchaseOrderService.getOrderStats());
   }, [selectedStatus, keyword]);
 
@@ -61,7 +67,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   }, [loadOrders]);
 
   // Status Filter tabs
-  const statusTabs: Array<{
+  const allStatusTabs: Array<{
     id: string;
     label: string;
     count: number;
@@ -104,6 +110,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
       color: 'rose',
     },
   ];
+  const statusTabs = allStatusTabs;
 
   // Render status badge for table
   const renderStatusBadge = (status: PurchaseOrderStatus) => {
@@ -112,28 +119,28 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            <span>Chờ duyệt</span>
+            <span>Cần xác nhận</span>
           </span>
         );
       case 'CONFIRMED':
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-300">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-            <span>Đã duyệt</span>
+            <span>Chờ lấy hàng</span>
           </span>
         );
       case 'SHIPPING':
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-800 border border-purple-300">
             <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
-            <span>Đang giao</span>
+            <span>Đang giao hàng</span>
           </span>
         );
       case 'RECEIVED':
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span>Đã nhận</span>
+            <span>Đã giao thành công</span>
           </span>
         );
       case 'CANCELLED':
@@ -174,11 +181,12 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   const currentPage = Math.min(Math.max(1, page), totalPages);
   const startIndex = (currentPage - 1) * pageSize;
   const paginatedOrders = orders.slice(startIndex, startIndex + pageSize);
+  const selectedTrackingLabel = ORDER_TRACKING_STATUSES.find((status) => status.status === selectedStatus)?.label;
 
   return (
     <div className="space-y-4">
       {/* 4 Mini KPI Cards Ribbon */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {!trackingMode && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Tổng số đơn */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
@@ -233,12 +241,12 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
             <CheckCircle2 className="w-4 h-4" />
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs space-y-3">
+      <div className={trackingMode ? 'space-y-3' : 'bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs space-y-3'}>
         {/* Status Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2.5">
+        {trackingMode ? <OrderStatusSwitch orders={allOrders} selectedStatus={selectedStatus as PurchaseOrderStatus} onSelect={(status) => { setSelectedStatus(status); setPage(1); }} /> : <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2.5">
           {statusTabs.map((tab) => {
             const isActive = selectedStatus === tab.id;
             return (
@@ -249,7 +257,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
                   setSelectedStatus(tab.id);
                   setPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
                   isActive
                     ? 'bg-slate-900 text-white shadow-xs'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80'
@@ -268,10 +276,10 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
               </button>
             );
           })}
-        </div>
+        </div>}
 
         {/* Search Input & Action Button */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        {!trackingMode && <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -300,12 +308,12 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {(keyword || selectedStatus !== 'ALL') && (
+            {(keyword || (!trackingMode && selectedStatus !== 'ALL')) && (
               <button
                 type="button"
                 onClick={() => {
                   setKeyword('');
-                  setSelectedStatus('ALL');
+                  setSelectedStatus(trackingMode ? 'PENDING' : 'ALL');
                   setPage(1);
                 }}
                 className="px-2.5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1 cursor-pointer"
@@ -326,10 +334,72 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
               </button>
             )}
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Orders Table */}
+      {trackingMode ? (
+        <section aria-label="Danh sách đơn hàng" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Clock className="h-5 w-5 text-slate-500" />
+            <h2 className="font-bold text-slate-900">{selectedTrackingLabel}</h2>
+            <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-600">
+              {totalOrders}
+            </span>
+          </div>
+          {paginatedOrders.length ? (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {paginatedOrders.map((order) => (
+                <PurchaseOrderCard
+                  key={order.id}
+                  order={order}
+                  counterpartyName={order.supplierName}
+                  displayAmount={
+                    order.type === 'B2B'
+                      ? Math.round(order.totalAmount * 1.08)
+                      : order.totalAmount
+                  }
+                  actions={
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedOrderForDetail(order);
+                          setIsDetailModalOpen(true);
+                        }}
+                        className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                      >
+                        Xem chi tiết đơn
+                      </button>
+                      {order.status === 'SHIPPING' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrderToReceive(order);
+                            setShowReceivePopup(true);
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          Xác nhận đã nhận hàng
+                        </button>
+                      )}
+                    </>
+                  }
+                />
+              ))}
+            </div>
+          ) : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center"><ClipboardList className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-sm font-medium text-slate-500">Không có đơn ở trạng thái này.</p></div>}
+          {totalOrders > 0 && <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600 sm:flex-row">
+            <span>Hiển thị <strong className="font-mono text-slate-900">{startIndex + 1} - {Math.min(startIndex + pageSize, totalOrders)}</strong> trong tổng số <strong className="font-mono text-slate-900">{totalOrders}</strong> đơn hàng</span>
+            <div className="flex items-center gap-1.5">
+              <button type="button" disabled={currentPage <= 1} onClick={() => setPage((pageNumber) => Math.max(1, pageNumber - 1))} className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">Trước</button>
+              <span className="px-2 font-mono font-semibold text-slate-800">Trang {currentPage} / {totalPages}</span>
+              <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((pageNumber) => Math.min(totalPages, pageNumber + 1))} className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">Sau</button>
+            </div>
+          </div>}
+        </section>
+      ) : (
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -352,7 +422,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
                     <div className="flex flex-col items-center justify-center space-y-2">
                       <ClipboardList className="w-8 h-8 text-slate-300" />
                       <p className="text-xs font-medium">Không tìm thấy đơn nhập hàng nào phù hợp.</p>
-                      {(keyword || selectedStatus !== 'ALL') && (
+                      {!trackingMode && (keyword || selectedStatus !== 'ALL') && (
                         <button
                           type="button"
                           onClick={() => {
@@ -369,8 +439,9 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
                 </tr>
               ) : (
                 paginatedOrders.map((order, idx) => {
-                  const isEligibleToReceive =
-                    order.status === 'SHIPPING' || order.status === 'CONFIRMED';
+                  const isEligibleToReceive = trackingMode
+                    ? order.status === 'SHIPPING'
+                    : order.status === 'SHIPPING' || order.status === 'CONFIRMED';
                   const totalItemsQty = order.items.reduce((s, i) => s + i.quantity, 0);
 
                   return (
@@ -541,6 +612,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* Modal Chi Tiết Đơn Hàng */}
       <PurchaseOrderDetailModal

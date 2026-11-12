@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { AlertTriangle, Check, Clock3, PackageCheck, Truck, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { DashboardShell } from '../../components/dashboard/DashboardShell';
+import type { DashboardTab } from '../../components/dashboard/Sidebar';
+import { OrderStatusSwitch, ORDER_TRACKING_STATUSES } from '../../components/orders/OrderStatusSwitch';
+import { PurchaseOrderCard } from '../../components/orders/PurchaseOrderCard';
+import { RejectOrderModal } from '../../components/supplier/RejectOrderModal';
+import { MOCK_DEFAULT_USER } from '../../mock/mockConfig';
+import { authService } from '../../services/authService';
+import { supplierService } from '../../services/supplierService';
+import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
+
+export function SupplierOrdersPage() {
+  const user = authService.getStoredUser() || MOCK_DEFAULT_USER;
+  const companyId = user.supplierCompanyId || user.storeId;
+  const navigate = useNavigate();
+  const [orders, setOrders] = useState(() => supplierService.getOrders(user.storeId));
+  const [selectedStatus, setSelectedStatus] = useState<PurchaseOrderStatus>('PENDING');
+  const [reject, setReject] = useState<PurchaseOrderRecord>();
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [active] = useState<DashboardTab>('SUPPLIER_ORDERS');
+
+  const update = (
+    orderId: string,
+    status: 'CONFIRMED' | 'SHIPPING' | 'CANCELLED',
+    reason?: string,
+  ) => {
+    try {
+      setError('');
+      setOrders(supplierService.updateStatus(user.storeId, orderId, status, reason, companyId));
+      setNotice(
+        status === 'CONFIRMED'
+          ? 'Đã xác nhận đơn hàng.'
+          : status === 'SHIPPING'
+            ? 'Đơn hàng đang được giao.'
+            : 'Đã từ chối đơn và lưu lý do.',
+      );
+      setReject(undefined);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không thể cập nhật đơn.');
+    }
+  };
+
+  const visibleOrders = orders.filter((order) => order.status === selectedStatus);
+  const selectedLabel = ORDER_TRACKING_STATUSES.find((item) => item.status === selectedStatus)?.label;
+
+  const selectMenu = (tab: DashboardTab) => {
+    if (tab === 'CATALOG') navigate('/supplier/inventory');
+    else if (tab === 'NEW_PRODUCT') navigate('/supplier/products/new');
+    else if (tab === 'OVERVIEW') navigate('/dashboard');
+  };
+
+  return (
+    <DashboardShell
+      user={user}
+      activeMenu={active}
+      onSelectMenu={selectMenu}
+      onLogout={() => {
+        authService.logout();
+        navigate('/login');
+      }}
+    >
+      <div className="space-y-5">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+            Điều phối đơn B2B · FE-07
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">Đơn đặt hàng & vận chuyển</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Duyệt đơn, chuẩn bị hàng và theo dõi tiến độ giao đến tiệm.
+          </p>
+        </div>
+
+        {notice && (
+          <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+            {notice}
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            {error}
+          </div>
+        )}
+
+        <OrderStatusSwitch
+          orders={orders}
+          selectedStatus={selectedStatus}
+          onSelect={setSelectedStatus}
+        />
+
+        <section aria-label={`Đơn ${selectedLabel}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Clock3 className="h-5 w-5 text-slate-500" />
+            <h2 className="font-bold text-slate-900">{selectedLabel}</h2>
+            <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-600">
+              {visibleOrders.length}
+            </span>
+          </div>
+
+          {visibleOrders.length ? (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {visibleOrders.map((order) => (
+                <PurchaseOrderCard
+                  key={order.id}
+                  order={order}
+                  counterpartyName={order.retailerName || 'Tiệm tạp hóa'}
+                  counterpartyDetail={`☎ ${order.retailerPhone || supplierService.getRetailerPhone(order.id)}`}
+                  actions={
+                    order.status === 'PENDING' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => update(order.id, 'CONFIRMED')}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+                        >
+                          <Check className="h-4 w-4" />
+                          Duyệt đơn
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setReject(order)}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                        >
+                          <X className="h-4 w-4" />
+                          Từ chối
+                        </button>
+                      </>
+                    ) : order.status === 'CONFIRMED' ? (
+                      <button
+                        type="button"
+                        onClick={() => update(order.id, 'SHIPPING')}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white"
+                      >
+                        <Truck className="h-4 w-4" />
+                        Bắt đầu giao hàng
+                      </button>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              Không có đơn ở trạng thái này.
+            </p>
+          )}
+        </section>
+
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <PackageCheck className="h-4 w-4" />
+          Tồn kho được kiểm tra trước khi xác nhận đơn.
+        </div>
+      </div>
+
+      {reject && (
+        <RejectOrderModal
+          orderCode={reject.orderCode}
+          onClose={() => setReject(undefined)}
+          onConfirm={(reason) => update(reject.id, 'CANCELLED', reason)}
+        />
+      )}
+    </DashboardShell>
+  );
+}

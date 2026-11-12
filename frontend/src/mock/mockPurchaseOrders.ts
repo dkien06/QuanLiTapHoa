@@ -212,6 +212,8 @@ export const createMockInitialOrders = (): PurchaseOrderRecord[] => [
     statusLabel: 'Xưởng đã duyệt',
     supplierId: 'sup-001',
     supplierName: 'Xưởng Thực Phẩm Acecook Việt Nam',
+    retailerName: 'Tạp hóa Minh Châu',
+    retailerPhone: '090 321 4567',
     items: [
       {
         productId: 'prod-acecook-01',
@@ -235,6 +237,24 @@ export const createMockInitialOrders = (): PurchaseOrderRecord[] => [
     totalAmount: 372000,
     note: 'Đã thanh toán trước 50% tiền cọc qua VietQR',
     createdAt: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 'po-seed-supplier-pending',
+    orderCode: 'PO-B2B-261110-1042',
+    type: 'B2B',
+    status: 'PENDING',
+    statusLabel: 'Chờ xưởng duyệt',
+    supplierId: 'sup-001',
+    supplierName: 'Xưởng Thực Phẩm Acecook Việt Nam',
+    retailerName: 'Tạp hóa Minh Tâm',
+    retailerPhone: '090 222 1042',
+    items: [
+      { productId: 'prod-acecook-01', barcode: '8934563138164', name: 'Mì Hảo Hảo Tôm chua cay 75g', unit: 'thùng', quantity: 24, unitPrice: 108000, subtotal: 2592000 },
+      { productId: 'prod-acecook-02', barcode: '8934563138225', name: 'Mì Đệ Nhất thịt bằm', unit: 'thùng', quantity: 12, unitPrice: 156000, subtotal: 1872000 },
+    ],
+    totalAmount: 4464000,
+    note: 'Giao trong giờ hành chính, vui lòng gọi trước khi đến.',
+    createdAt: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
   },
   {
     id: 'po-seed-003',
@@ -298,6 +318,8 @@ export const createMockInitialOrders = (): PurchaseOrderRecord[] => [
     statusLabel: 'Đã hủy',
     supplierId: 'sup-001',
     supplierName: 'Xưởng Thực Phẩm Acecook Việt Nam',
+    retailerName: 'Tạp hóa An Phát',
+    retailerPhone: '091 876 5432',
     items: [
       {
         productId: 'prod-acecook-04',

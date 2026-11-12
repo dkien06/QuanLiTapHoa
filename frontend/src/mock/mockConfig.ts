@@ -20,7 +20,7 @@ import type { BankConfig } from '../types/pos';
 
 // ── Bật/tắt mock mode ─────────────────────────────────
 /** true = dùng dữ liệu giả lập | false = gọi API thật */
-export const MOCK_MODE = false;
+export const MOCK_MODE = true;
 
 /** Mock-only service guard: fail clearly instead of falling back to sample data. */
 export const requireMockMode = (feature: string): void => {
@@ -73,6 +73,20 @@ export const MOCK_USERS: User[] = [
     storeType: 'GROCERY',
     storeName: 'Tạp hóa Bình An',
     storeAddress: '123 Nguyễn Trãi, P.3, Q.5, TP.HCM',
+  },
+
+  // ── Bộ 3: Nhà cung ứng demo ────────────────────────
+  {
+    id: '2c7f4d10-4f7b-4f26-a963-83a90f2c0011',
+    username: 'xuong_acecook',
+    fullName: 'Nguyễn Minh Phúc',
+    phone: '02838154064',
+    role: 'OWNER',
+    storeId: 'sup-001',
+    storeType: 'SUPPLIER',
+    supplierCompanyId: 'supplier-acecook',
+    storeName: 'Xưởng Thực Phẩm Acecook Việt Nam',
+    storeAddress: 'KCN Tân Bình, P. Tây Thạnh, Q. Tân Phú, TP.HCM',
   },
 ];
 
