@@ -34,3 +34,35 @@ class OrderResponse(BaseModel):
     items: List[OrderItemResponse]
 
     model_config = ConfigDict(from_attributes=True)
+
+#=========Shcemas lien quan den lich su don hang============
+
+#Thong tin tung mon trong don hang
+class OrderItemHistoryResponse(BaseModel):
+    product_id: uuid.UUID
+    product_name: str
+    barcode: str
+    quantity: int
+    unit_price: Decimal
+    subtotal: Decimal
+    model_config = ConfigDict(from_attributes=True)
+
+# Thong tin don hang trong danh sach
+class OrderHistoryItemResponse(BaseModel): #ten lu :))
+    id: uuid.UUID
+    cashier_id: uuid.UUID
+    cashier_name: Optional[str] = None
+    total_amount: Decimal
+    discount_amount: Decimal
+    payment_method: PaymentMethod
+    created_at: datetime
+    items: List[OrderItemHistoryResponse]
+    model_config = ConfigDict(from_attributes=True)
+
+class OrderHistoryListResponse(BaseModel):
+    items: List[OrderHistoryItemResponse]
+    total: int
+    page: int #trang hien tai dang xem
+    page_size: int
+    total_pages: int #tong so trang
+    model_config = ConfigDict(from_attributes=True)

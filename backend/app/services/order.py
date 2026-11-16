@@ -1,7 +1,9 @@
 from decimal import Decimal
-from typing import List
+from typing import List, Optional
 from fastapi import HTTPException, status
-
+import math
+import uuid
+from datetime import datetime
 from app.models.enums import NotificationType
 from app.models.order import SalesOrder, SalesOrderItem
 from app.models.notification import Notification
@@ -11,6 +13,9 @@ from app.schemas.order import (
     CheckoutRequest,
     OrderResponse,
     OrderItemResponse,
+    OrderHistoryItemResponse,
+    OrderHistoryListResponse,
+    OrderItemHistoryResponse
 )
 
 class OrderService:
@@ -114,6 +119,77 @@ class OrderService:
             ],
         )
 
+    def _map_order_response(self, order: SalesOrder) -> OrderHistoryItemResponse:
+        #helper map tu model salesorder sang orderHistoryItemResponse
+        items_response = []
+        for it in order.items:
+            prod_name = it.product.original_name if it.product else "Sản phẩm không xác định"
+            prod_barcode = it.product.barcode if it.product else ""
+            subtotal = it.unit_price * it.quantity
+
+            items_response.append(
+                OrderItemHistoryResponse(
+                    product_id=it.product_id,
+                    product_name=prod_name,
+                    barcode=prod_barcode,
+                    quantity=it.quantity,
+                    unit_price=it.unit_price,
+                    subtotal=subtotal
+                )
+            )
+        cashier_name = order.cashier.full_name if order.cashier else None
+
+        return OrderHistoryItemResponse(
+            id=order.id,
+            cashier_id=order.cashier_id,
+            cashier_name=cashier_name,
+            total_amount=order.total_amount,
+            discount_amount=order.discount_amount,
+            payment_method=order.payment_method,
+            created_at=order.created_at,
+            items=items_response,
+        )
+
+    async def get_order_history(
+        self,
+        current_user: User,
+        page: int = 1,
+        page_size: int = 10,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None
+    ) -> OrderHistoryListResponse:
+        orders, total = await self.order_repo.get_orders_by_store(
+            store_id=current_user.store_id,
+            page=page,
+            page_size=page_size,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+        total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
+
+        items = [self._map_order_response(o) for o in orders]
+
+        return OrderHistoryListResponse(
+            items=items,
+            total=total,
+            page=page,
+            page_size=page_size,
+            total_pages=total_pages
+        )
+
+    async def get_order_detail(
+        self, current_user: User, order_id: uuid.UUID
+    ) -> OrderHistoryItemResponse:
+        order = await self.order_repo.get_order_by_id(
+            store_id=current_user.store_id, order_id=order_id
+        )
+        if not order:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Không tìm thấy đơn hàng trong cửa hàng này.",
+            )
+        return self._map_order_response(order)
 
 # Khi đã tách InventoryRepository và NotificationRepository ở tầng Repository, 
 # bạn cập nhật OrderService như sau:
