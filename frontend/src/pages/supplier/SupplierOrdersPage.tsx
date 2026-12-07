@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Check, Clock3, PackageCheck, Truck, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardShell } from '../../components/dashboard/DashboardShell';
@@ -9,27 +9,46 @@ import { RejectOrderModal } from '../../components/supplier/RejectOrderModal';
 import { MOCK_DEFAULT_USER } from '../../mock/mockConfig';
 import { authService } from '../../services/authService';
 import { supplierService } from '../../services/supplierService';
+import { purchaseOrderService } from '../../services/purchaseOrderService';
+import { MOCK_MODE } from '../../mock/mockConfig';
 import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
 
 export function SupplierOrdersPage() {
   const user = authService.getStoredUser() || MOCK_DEFAULT_USER;
   const companyId = user.supplierCompanyId || user.storeId;
   const navigate = useNavigate();
-  const [orders, setOrders] = useState(() => supplierService.getOrders(user.storeId));
+  const [orders, setOrders] = useState<PurchaseOrderRecord[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<PurchaseOrderStatus>('PENDING');
   const [reject, setReject] = useState<PurchaseOrderRecord>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [active] = useState<DashboardTab>('SUPPLIER_ORDERS');
 
-  const update = (
+  const loadOrders = useCallback(async () => {
+    try {
+      setError('');
+      const all = MOCK_MODE ? supplierService.getOrders(user.storeId) : await purchaseOrderService.listApiOrders();
+      setOrders(all);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không thể tải đơn hàng.');
+    }
+  }, [user.storeId]);
+
+  useEffect(() => { void loadOrders(); }, [loadOrders]);
+
+  const update = async (
     orderId: string,
     status: 'CONFIRMED' | 'SHIPPING' | 'CANCELLED',
     reason?: string,
   ) => {
     try {
       setError('');
-      setOrders(supplierService.updateStatus(user.storeId, orderId, status, reason, companyId));
+      if (MOCK_MODE) {
+        setOrders(supplierService.updateStatus(user.storeId, orderId, status, reason, companyId));
+      } else {
+        await purchaseOrderService.updateApiOrderStatus(orderId, status, reason);
+        await loadOrders();
+      }
       setNotice(
         status === 'CONFIRMED'
           ? 'Đã xác nhận đơn hàng.'
@@ -117,7 +136,7 @@ export function SupplierOrdersPage() {
                           className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
                         >
                           <Check className="h-4 w-4" />
-                          Duyệt đơn
+                          Xác nhận đơn
                         </button>
                         <button
                           type="button"
@@ -125,7 +144,7 @@ export function SupplierOrdersPage() {
                           className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
                         >
                           <X className="h-4 w-4" />
-                          Từ chối
+                          Hủy đơn
                         </button>
                       </>
                     ) : order.status === 'CONFIRMED' ? (
@@ -135,7 +154,7 @@ export function SupplierOrdersPage() {
                         className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white"
                       >
                         <Truck className="h-4 w-4" />
-                        Bắt đầu giao hàng
+                        Lấy hàng
                       </button>
                     ) : undefined
                   }

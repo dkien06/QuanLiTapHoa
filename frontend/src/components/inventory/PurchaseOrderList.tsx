@@ -4,6 +4,7 @@ import { purchaseOrderService } from '../../services/purchaseOrderService';
 import { PurchaseOrderDetailModal } from './PurchaseOrderDetailModal';
 import { OrderStatusSwitch, ORDER_TRACKING_STATUSES } from '../orders/OrderStatusSwitch';
 import { PurchaseOrderCard } from '../orders/PurchaseOrderCard';
+import { MOCK_MODE } from '../../mock/mockConfig';
 import {
   ClipboardList,
   Clock,
@@ -34,8 +35,12 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>(trackingMode ? 'PENDING' : 'ALL');
   const [keyword, setKeyword] = useState<string>('');
   const [orders, setOrders] = useState<PurchaseOrderRecord[]>([]);
-  const [allOrders, setAllOrders] = useState<PurchaseOrderRecord[]>(() => purchaseOrderService.getOrderHistory());
-  const [stats, setStats] = useState(() => purchaseOrderService.getOrderStats());
+  const [allOrders, setAllOrders] = useState<PurchaseOrderRecord[]>(() => MOCK_MODE ? purchaseOrderService.getOrderHistory() : []);
+  const [stats, setStats] = useState(() => MOCK_MODE ? purchaseOrderService.getOrderStats() : {
+    total: 0, pendingCount: 0, confirmedCount: 0, shippingCount: 0,
+    receivedCount: 0, cancelledCount: 0, totalAmountSpent: 0,
+  });
+  const [loadError, setLoadError] = useState('');
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -52,14 +57,36 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   const [showReceivePopup, setShowReceivePopup] = useState(false);
 
   // Load orders
-  const loadOrders = useCallback(() => {
-    const filtered = purchaseOrderService.getFilteredOrders({
-      status: selectedStatus,
-      keyword,
+  const loadOrders = useCallback(async () => {
+    setLoadError('');
+    try {
+    if (MOCK_MODE) {
+      setOrders(purchaseOrderService.getFilteredOrders({ status: selectedStatus, keyword }));
+      setAllOrders(purchaseOrderService.getOrderHistory());
+      setStats(purchaseOrderService.getOrderStats());
+      return;
+    }
+    const all = await purchaseOrderService.listApiOrders();
+    const query = keyword.trim().toLocaleLowerCase();
+    setAllOrders(all);
+    setOrders(all.filter((order) =>
+      (selectedStatus === 'ALL' || order.status === selectedStatus)
+      && (!query || order.orderCode.toLocaleLowerCase().includes(query)
+        || order.supplierName.toLocaleLowerCase().includes(query)
+        || order.items.some((item) => item.name.toLocaleLowerCase().includes(query) || item.barcode.includes(query))),
+    ));
+    setStats({
+      total: all.length,
+      pendingCount: all.filter((order) => order.status === 'PENDING').length,
+      confirmedCount: all.filter((order) => order.status === 'CONFIRMED').length,
+      shippingCount: all.filter((order) => order.status === 'SHIPPING').length,
+      receivedCount: all.filter((order) => order.status === 'RECEIVED').length,
+      cancelledCount: all.filter((order) => order.status === 'CANCELLED').length,
+      totalAmountSpent: all.filter((order) => order.status === 'RECEIVED').reduce((sum, order) => sum + order.totalAmount, 0),
     });
-    setOrders(filtered);
-    setAllOrders(purchaseOrderService.getOrderHistory());
-    setStats(purchaseOrderService.getOrderStats());
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Không thể tải đơn hàng.');
+    }
   }, [selectedStatus, keyword]);
 
   useEffect(() => {
@@ -154,10 +181,12 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   };
 
   // Handle Confirm Receive Order
-  const handleConfirmReceiveOrder = (orderId: string) => {
+  const handleConfirmReceiveOrder = async (orderId: string) => {
     try {
-      const updated = purchaseOrderService.confirmReceivedOrder(orderId);
-      loadOrders();
+      const updated = MOCK_MODE
+        ? purchaseOrderService.confirmReceivedOrder(orderId)
+        : await purchaseOrderService.updateApiOrderStatus(orderId, 'RECEIVED');
+      await loadOrders();
 
       // Cập nhật selectedOrderForDetail nếu modal đang mở
       if (selectedOrderForDetail && selectedOrderForDetail.id === orderId) {
@@ -185,6 +214,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
 
   return (
     <div className="space-y-4">
+      {loadError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{loadError}</div>}
       {/* 4 Mini KPI Cards Ribbon */}
       {!trackingMode && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Tổng số đơn */}
@@ -354,38 +384,11 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
                   key={order.id}
                   order={order}
                   counterpartyName={order.supplierName}
-                  displayAmount={
-                    order.type === 'B2B'
-                      ? Math.round(order.totalAmount * 1.08)
-                      : order.totalAmount
-                  }
-                  actions={
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedOrderForDetail(order);
-                          setIsDetailModalOpen(true);
-                        }}
-                        className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
-                      >
-                        Xem chi tiết đơn
-                      </button>
-                      {order.status === 'SHIPPING' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOrderToReceive(order);
-                            setShowReceivePopup(true);
-                          }}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Xác nhận đã nhận hàng
-                        </button>
-                      )}
-                    </>
-                  }
+                  actions={order.status === 'SHIPPING' ? <button
+                    type="button"
+                    onClick={() => { setOrderToReceive(order); setShowReceivePopup(true); }}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                  ><CheckCircle2 className="h-4 w-4" />Xác nhận đã nhận hàng</button> : undefined}
                 />
               ))}
             </div>
@@ -439,9 +442,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
                 </tr>
               ) : (
                 paginatedOrders.map((order, idx) => {
-                  const isEligibleToReceive = trackingMode
-                    ? order.status === 'SHIPPING'
-                    : order.status === 'SHIPPING' || order.status === 'CONFIRMED';
+                  const isEligibleToReceive = order.status === 'SHIPPING';
                   const totalItemsQty = order.items.reduce((s, i) => s + i.quantity, 0);
 
                   return (
@@ -515,10 +516,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
 
                       {/* Tổng tiền */}
                       <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-900 tabular-nums">
-                        {(order.type === 'B2B'
-                          ? Math.round(order.totalAmount * 1.08)
-                          : order.totalAmount
-                        ).toLocaleString('vi-VN')}{' '}
+                        {order.totalAmount.toLocaleString('vi-VN')}{' '}
                         đ
                       </td>
 

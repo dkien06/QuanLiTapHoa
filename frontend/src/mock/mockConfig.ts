@@ -20,7 +20,7 @@ import type { BankConfig } from '../types/pos';
 
 // ── Bật/tắt mock mode ─────────────────────────────────
 /** true = dùng dữ liệu giả lập | false = gọi API thật */
-export const MOCK_MODE = true;
+export const MOCK_MODE = false;
 
 /** Mock-only service guard: fail clearly instead of falling back to sample data. */
 export const requireMockMode = (feature: string): void => {

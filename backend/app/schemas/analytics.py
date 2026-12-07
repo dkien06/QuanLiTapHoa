@@ -7,34 +7,17 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 # -------------------------------------------------------------
-# Schemas cho API 1: Doanh thu - Vốn - Lợi nhuận (Financial Summary)
+# Schema doanh thu cho dashboard
 # -------------------------------------------------------------
 
 class FinancialSummaryResponse(BaseModel):
     """
-    Kết quả thống kê tài chính:
-    - total_revenue: Tổng doanh thu
-    - total_cost: Tổng giá vốn hàng bán
-    - total_profit: Tổng lợi nhuận (Doanh thu - Vốn)
-    - profit_margin: Tỷ suất lợi nhuận (%)
+    Tổng doanh thu từ các đơn bán hàng trong khoảng thời gian lọc.
     """
     total_revenue: Decimal = Field(
         default=Decimal("0.00"),
         description="Tổng doanh thu từ các đơn bán hàng"
     )
-    total_cost: Decimal = Field(
-        default=Decimal("0.00"),
-        description="Tổng giá vốn của các sản phẩm đã bán"
-    )
-    total_profit: Decimal = Field(
-        default=Decimal("0.00"),
-        description="Tổng lợi nhuận thực tế (Doanh thu - Vốn)"
-    )
-    profit_margin: float = Field(
-        default=0.0,
-        description="Tỷ suất lợi nhuận tính theo %: (Lợi nhuận / Doanh thu) * 100"
-    )
-
     model_config = ConfigDict(from_attributes=True)
 
 

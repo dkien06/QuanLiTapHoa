@@ -5,7 +5,7 @@ import { Store, ShoppingCart, Boxes, BarChart3, LogOut, MapPin, ClipboardList, P
 import { inventoryService } from '../../services/inventoryService';
 import { MOCK_MODE, MOCK_DEFAULT_USER } from '../../mock/mockConfig';
 
-export type DashboardTab = 'OVERVIEW' | 'POS' | 'INVENTORY' | 'SUPPLIER_ORDERS' | 'STORE_ORDERS' | 'NEW_PRODUCT' | 'CATALOG';
+export type DashboardTab = 'OVERVIEW' | 'POS' | 'INVENTORY' | 'SUPPLIER_ORDERS' | 'SUPPLIER_PRODUCTION' | 'STORE_ORDERS' | 'NEW_PRODUCT' | 'CATALOG';
 
 interface SidebarProps {
   user: User;

@@ -59,7 +59,6 @@ class OrderService:
                 )
 
             unit_price = inventory.selling_price
-            unit_cost = inventory.cost_price
             subtotal_amount += unit_price * item.quantity
 
             sales_order_item = SalesOrderItem(
@@ -67,7 +66,6 @@ class OrderService:
                 product_id = item.product_id,
                 quantity = item.quantity,
                 unit_price = unit_price,
-                unit_cost = unit_cost,
             )
 
             order_items.append(sales_order_item)
@@ -113,7 +111,6 @@ class OrderService:
                     product_id=it.product_id,
                     quantity=it.quantity,
                     unit_price=it.unit_price,
-                    unit_cost=it.unit_cost,
                 )
                 for it in order_items
             ],

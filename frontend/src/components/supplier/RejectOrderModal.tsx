@@ -21,7 +21,7 @@ export function RejectOrderModal({ orderCode, onClose, onConfirm }: RejectOrderM
         <div className="flex justify-between">
           <div>
             <h2 id="reject-order-title" className="font-bold text-slate-900">
-              Từ chối đơn hàng
+              Hủy đơn hàng
             </h2>
             <p className="mt-1 text-sm text-slate-500">Đơn {orderCode}</p>
           </div>
@@ -58,7 +58,7 @@ export function RejectOrderModal({ orderCode, onClose, onConfirm }: RejectOrderM
             onClick={() => onConfirm(reason.trim())}
             className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
           >
-            Xác nhận từ chối
+            Xác nhận hủy đơn
           </button>
         </div>
       </section>

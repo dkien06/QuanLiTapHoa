@@ -17,7 +17,7 @@ class AnalyticsRepository:
         self.db = db
 
     # ---------------------------------------------------------
-    # API 1: Doanh thu, Vốn, Lợi nhuận
+    # Tổng doanh thu trong kỳ
     # ---------------------------------------------------------
 
     async def get_financial_summary(
@@ -27,9 +27,7 @@ class AnalyticsRepository:
         end_date: Optional[datetime] = None,
     ) -> Dict[str, Decimal]:
         """
-        Tính tổng doanh thu và tổng vốn của cửa hàng.
-        - Doanh thu: Tổng tiền từ các đơn hàng sales_orders.
-        - Vốn: Tổng chi phí giá vốn (quantity * unit_cost) từ sales_order_items.
+        Tính tổng doanh thu của cửa hàng trong khoảng thời gian đã chọn.
         """
         rev_stmt = select(
             func.coalesce(func.sum(SalesOrder.total_amount), Decimal("0.00"))
@@ -43,29 +41,7 @@ class AnalyticsRepository:
         rev_result = await self.db.execute(rev_stmt)
         total_revenue = rev_result.scalar_one()
 
-        cost_stmt = (
-            select(
-                func.coalesce(
-                    func.sum(SalesOrderItem.quantity * SalesOrderItem.unit_cost),
-                    Decimal("0.00"),
-                )
-            )
-            .join(SalesOrder, SalesOrderItem.sales_order_id == SalesOrder.id)
-            .where(SalesOrder.store_id == store_id)
-        )
-
-        if start_date:
-            cost_stmt = cost_stmt.where(SalesOrder.created_at >= start_date)
-        if end_date:
-            cost_stmt = cost_stmt.where(SalesOrder.created_at <= end_date)
-
-        cost_result = await self.db.execute(cost_stmt)
-        total_cost = cost_result.scalar_one()
-
-        return {
-            "total_revenue": Decimal(str(total_revenue)),
-            "total_cost": Decimal(str(total_cost)),
-        }
+        return {"total_revenue": Decimal(str(total_revenue))}
 
     # ---------------------------------------------------------
     # API 2: Số SP khác nhau đã bán, Tổng đơn, Tổng tồn kho, Low stock

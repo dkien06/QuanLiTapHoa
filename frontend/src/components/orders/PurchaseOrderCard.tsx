@@ -3,7 +3,7 @@ import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purch
 
 const statusPresentation: Record<PurchaseOrderStatus, { label: string; classes: string }> = {
   PENDING: { label: 'Cần xác nhận', classes: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  CONFIRMED: { label: 'Chờ lấy hàng', classes: 'bg-blue-50 text-blue-800 ring-blue-200' },
+  CONFIRMED: { label: 'Cần lấy hàng', classes: 'bg-blue-50 text-blue-800 ring-blue-200' },
   SHIPPING: { label: 'Đang giao hàng', classes: 'bg-violet-50 text-violet-800 ring-violet-200' },
   RECEIVED: { label: 'Đã giao thành công', classes: 'bg-emerald-50 text-emerald-800 ring-emerald-200' },
   CANCELLED: { label: 'Đã hủy', classes: 'bg-slate-100 text-slate-700 ring-slate-200' },

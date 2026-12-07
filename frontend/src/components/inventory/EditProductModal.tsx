@@ -6,8 +6,6 @@ import {
   Save,
   AlertTriangle,
   Boxes,
-  DollarSign,
-  TrendingUp,
 } from 'lucide-react';
 
 interface EditProductModalProps {
@@ -16,6 +14,8 @@ interface EditProductModalProps {
   onClose: () => void;
   onSave: (id: string, payload: UpdateProductPayload) => void | Promise<void>;
   categories: StoreCategory[];
+  priceLabel?: string;
+  title?: string;
 }
 
 export const EditProductModal: React.FC<EditProductModalProps> = ({
@@ -24,6 +24,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   onClose,
   onSave,
   categories,
+  priceLabel = 'Giá Bán Lẻ Niêm Yết (VNĐ):',
+  title = 'Chỉnh Sửa Giá Bán & Ngưỡng Tồn',
 }) => {
   const [sellingPriceInput, setSellingPriceInput] = useState<string>('');
   const [minAlertInput, setMinAlertInput] = useState<string>('');
@@ -44,12 +46,6 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
 
   const sellingPrice = parseFloat(sellingPriceInput) || 0;
   const minStockAlert = parseInt(minAlertInput, 10) || 0;
-  const costPrice = product.costPrice || 0;
-
-  const profitPerItem = sellingPrice - costPrice;
-  const profitMargin =
-    costPrice > 0 ? Math.round((profitPerItem / costPrice) * 100) : 0;
-  const isLoss = profitPerItem < 0;
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,11 +61,21 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     setIsSaving(true);
     setErrorMsg(null);
     try {
-      await onSave(product.id, { sellingPrice, minStockAlert, categoryId: categoryId || null });
+      await onSave(product.id, {
+        sellingPrice,
+        minStockAlert,
+        categoryId: categoryId || null,
+      });
       onClose();
     } catch (error) {
-      const message = error as { response?: { data?: { detail?: string } }; message?: string };
-      setErrorMsg(message.response?.data?.detail || message.message || 'Không thể lưu thay đổi.');
+      const message = error as { response?: { data?: { detail?: unknown } }; message?: string };
+      const detail = message.response?.data?.detail;
+      const detailText = typeof detail === 'string'
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((item) => typeof item === 'object' && item !== null && 'msg' in item ? String(item.msg) : String(item)).join(' ')
+          : undefined;
+      setErrorMsg(detailText || message.message || 'Không thể lưu thay đổi.');
     } finally {
       setIsSaving(false);
     }
@@ -99,7 +105,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
               </span>
             </div>
             <h2 className="text-base font-bold text-white mt-1">
-              Chỉnh Sửa Giá Bán & Ngưỡng Tồn
+              {title}
             </h2>
           </div>
           <button
@@ -128,13 +134,6 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                     {product.stockQuantity} {product.unit}
                   </strong>
                 </span>
-                <span className="flex items-center gap-1">
-                  <DollarSign className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Giá vốn nhập:</span>
-                  <strong className="text-slate-900 font-mono tabular-nums">
-                    {costPrice.toLocaleString('vi-VN')} đ
-                  </strong>
-                </span>
               </div>
             </div>
 
@@ -147,11 +146,9 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
               </select>
             </div>
 
-            {/* Trường 1: Giá bán lẻ niêm yết */}
+            {/* Giá bán sỉ/lẻ theo loại cơ sở */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1">
-                Giá Bán Lẻ Niêm Yết (VNĐ):
-              </label>
+              <label className="block text-xs font-bold text-slate-800 mb-1">{priceLabel}</label>
               <div className="relative">
                 <input
                   type="number"
@@ -168,40 +165,6 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                 </div>
               </div>
 
-              {/* Tính toán lợi nhuận thời gian thực */}
-              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-slate-100/80 border border-slate-200 text-xs">
-                <span className="text-slate-600 flex items-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Lợi nhuận ước tính:</span>
-                </span>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`font-mono tabular-nums font-bold ${
-                      isLoss ? 'text-rose-700' : 'text-emerald-700'
-                    }`}
-                  >
-                    {isLoss ? '' : '+'}
-                    {profitPerItem.toLocaleString('vi-VN')} đ / {product.unit}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                      isLoss
-                        ? 'bg-rose-100 text-rose-800'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    {isLoss ? 'Lỗ ' : '+'}
-                    {profitMargin}%
-                  </span>
-                </div>
-              </div>
-
-              {isLoss && (
-                <p className="text-xs text-rose-600 font-medium mt-1 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                  <span>Cảnh báo: Giá bán này đang thấp hơn giá vốn nhập hàng!</span>
-                </p>
-              )}
             </div>
 
             {/* Trường 2: Ngưỡng tồn tối thiểu */}

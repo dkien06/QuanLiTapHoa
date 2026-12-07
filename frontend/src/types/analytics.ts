@@ -8,9 +8,6 @@ export interface LowStockItem {
 
 export interface FinancialSummary {
   total_revenue: string | number;
-  total_cost: string | number;
-  total_profit: string | number;
-  profit_margin: number;
 }
 
 export interface OperationsSummary {

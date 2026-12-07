@@ -8,3 +8,7 @@ FOREIGN KEY (category_id)
 REFERENCES categories(id)
 ON UPDATE CASCADE
 ON DELETE SET NULL;
+
+ALTER TABLE purchase_orders
+ADD COLUMN IF NOT EXISTS note text,
+ADD COLUMN IF NOT EXISTS cancellation_reason text;

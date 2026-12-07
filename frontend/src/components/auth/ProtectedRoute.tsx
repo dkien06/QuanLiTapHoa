@@ -55,7 +55,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
-  // Dashboard, POS, and inventory APIs are wired; purchase-order APIs are not.
+  // Keep store and supplier access scoped to their account type.
   if (location.pathname.startsWith('/supplier/')) {
     const user = authService.getStoredUser();
     if (user?.storeType !== 'SUPPLIER' || user.role !== 'OWNER') return <Navigate to="/dashboard" replace />;
@@ -64,7 +64,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     const user = authService.getStoredUser();
     if (user?.storeType !== 'GROCERY') return <Navigate to="/dashboard" replace />;
   }
-  if (!MOCK_MODE && !location.pathname.startsWith('/supplier/') && location.pathname !== '/dashboard' && location.pathname !== '/pos' && location.pathname !== '/inventory') {
+  if (!MOCK_MODE && !location.pathname.startsWith('/supplier/') && location.pathname !== '/dashboard' && location.pathname !== '/pos' && location.pathname !== '/inventory' && location.pathname !== '/store/orders') {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <section className="max-w-lg rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">

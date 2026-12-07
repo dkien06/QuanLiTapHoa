@@ -5,7 +5,6 @@ import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { PosPage } from './pages/store/PosPage';
 import { InventoryPage } from './pages/store/InventoryPage';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
-import { SupplierInventoryPage } from './pages/supplier/SupplierInventoryPage';
 import { SupplierOrdersPage } from './pages/supplier/SupplierOrdersPage';
 import { StoreOrdersPage } from './pages/store/StoreOrdersPage';
 import { SupplierNewProductPage } from './pages/supplier/SupplierNewProductPage';
@@ -40,9 +39,10 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/supplier/inventory" element={<ProtectedRoute><SupplierInventoryPage /></ProtectedRoute>} />
+        <Route path="/supplier/inventory" element={<ProtectedRoute><InventoryPage /></ProtectedRoute>} />
         <Route path="/supplier/orders" element={<ProtectedRoute><SupplierOrdersPage /></ProtectedRoute>} />
         <Route path="/supplier/products/new" element={<ProtectedRoute><SupplierNewProductPage /></ProtectedRoute>} />
+        <Route path="/supplier/production" element={<ProtectedRoute><Navigate to="/supplier/products/new?mode=production" replace /></ProtectedRoute>} />
         <Route path="/store/orders" element={<ProtectedRoute><StoreOrdersPage /></ProtectedRoute>} />
         {/* Default route redirects to /dashboard (which redirects to /login if not logged in) */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

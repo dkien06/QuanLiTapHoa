@@ -5,6 +5,10 @@ import { purchaseOrderService } from './purchaseOrderService';
 
 export interface SupplierCatalogItem extends SupplierProduct {
   availableQuantity: number;
+  storeCategoryId?: string | null;
+  storeCategoryName?: string | null;
+  minStockAlert?: number;
+  productionCost?: number;
 }
 
 export interface ProductionBatch {

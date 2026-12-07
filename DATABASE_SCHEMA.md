@@ -5,6 +5,8 @@
 * **Cơ chế định danh:** Chuẩn **UUID v4** (`gen_random_uuid()`) cho toàn bộ bảng.
 * **Nguyên tắc bảo vệ dữ liệu:** Áp dụng ràng buộc toàn vẹn đa tầng (Composite Foreign Keys, Check Constraints, Partial Unique Indexes).
 
+> **Nguồn đối chiếu:** `backend/app/core/grocery_supplier_schema.sql` là schema khởi tạo hiện tại. Các thay đổi nâng cấp được ghi trong `backend/app/core/migrations/`. Cập nhật tài liệu này cùng các file SQL đó.
+
 ---
 
 ## 📑 Danh sách Kiểu ENUM (Custom Types)
@@ -132,7 +134,7 @@ Kho sản phẩm dùng chung toàn sàn, định danh duy nhất qua mã vạch 
 | `barcode`       | VARCHAR(50) | UNIQUE, NOT NULL | Mã vạch tra cứu sản phẩm  |
 | `original_name` | VARCHAR(255) | NOT NULL | Tên chuẩn từ nhà sản xuất |
 | `image_url`     | TEXT | NULL | Đường dẫn ảnh sản phẩm    |
-| `category_id`   | TEXT | NULL | id cua danh muc           |
+| `category_id`   | UUID | FK -> `categories(id)`, NULL | Danh mục chuẩn của sản phẩm |
 | `description`   | TEXT | NULL | Thông tin mô tả chi tiết  |
 | `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo sản phẩm    |
 
@@ -175,6 +177,8 @@ Theo dõi hợp đồng đặt hàng từ tiệm tạp hóa gửi tới nhà cun
 | `created_by` | UUID | NOT NULL | User tạo đơn |
 | `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo đơn |
 | `received_at` | TIMESTAMPTZ | NULL | Thời điểm tiệm tạp hóa nhận hàng và nhập kho |
+| `note` | TEXT | NULL | Ghi chú kèm đơn đặt hàng |
+| `cancellation_reason` | TEXT | NULL | Lý do nhà cung cấp hủy đơn |
 
 * **Ràng buộc & Chỉ mục:**
   * `CONSTRAINT ck_purchase_different_stores CHECK (grocery_store_id <> supplier_store_id)`: Cơ sở không thể tự đặt hàng từ chính mình.
@@ -222,14 +226,31 @@ Lưu giao dịch bán hàng trực tiếp tại quầy tiệm tạp hóa.
 | `product_id` | UUID | FK -> `products(id)`, NOT NULL | Sản phẩm bán |
 | `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng bán ra |
 | `unit_price` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_price >= 0`) | Giá bán tại thời điểm quét đơn |
-| `unit_cost` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_cost >= 0`) | Snapshot giá vốn tại thời điểm bán (để tính lãi gộp tức thì) |
 
 * **Ràng buộc:**
   * `CONSTRAINT uq_sales_item_product UNIQUE (sales_order_id, product_id)`: Không lặp sản phẩm trong hóa đơn.
 
+> `unit_cost` đã được loại bỏ khỏi `sales_order_items` trong migration 03. Giá vốn hiện được quản lý ở tồn kho và dữ liệu sản xuất.
+
 ---
 
-## 11. Bảng `notifications` (Hệ thống Thông báo)
+## 11. Bảng `supplier_production_batches` (Lô sản xuất của nhà cung cấp)
+Ghi nhận các lần nhà cung cấp sản xuất hoặc nhập thêm sản phẩm để theo dõi số lượng và giá thành sản xuất.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
+| :--- | :--- | :--- | :--- |
+| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Khóa chính lô sản xuất |
+| `supplier_store_id` | UUID | FK -> `stores(id)`, NOT NULL | Nhà cung cấp ghi nhận lô |
+| `product_id` | UUID | FK -> `products(id)`, NOT NULL | Sản phẩm được sản xuất |
+| `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng thành phẩm |
+| `unit_production_cost` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_production_cost >= 0`) | Giá thành sản xuất trên mỗi đơn vị |
+| `produced_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm sản xuất |
+| `recorded_by` | UUID | FK -> `users(id)`, NOT NULL | Người ghi nhận lô |
+| `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo bản ghi |
+
+* **Chỉ mục:** `idx_supplier_production_store_produced` theo nhà cung cấp và thời điểm sản xuất; `idx_supplier_production_product_produced` theo sản phẩm và thời điểm sản xuất.
+
+## 12. Bảng `notifications` (Hệ thống Thông báo)
 Lưu thông báo gửi cho người dùng về trạng thái đơn nhập hoặc cảnh báo tồn kho thấp.
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |

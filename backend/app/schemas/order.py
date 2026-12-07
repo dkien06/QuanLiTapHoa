@@ -19,7 +19,6 @@ class OrderItemResponse(BaseModel):
     product_id: uuid.UUID
     quantity: int
     unit_price: Decimal
-    unit_cost: Decimal
 
     model_config = ConfigDict(from_attributes=True)
 

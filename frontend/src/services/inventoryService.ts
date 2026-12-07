@@ -10,6 +10,108 @@ import api from './api';
 import { MOCK_ACTIVE_PRODUCTS as MOCK_PRODUCTS } from '../mock/mockProducts';
 import { MOCK_MODE, requireMockMode } from '../mock/mockConfig';
 import { MOCK_DEFAULT_PRODUCT_CATEGORY, MOCK_DEFAULT_STOCK_ALERT, MOCK_IMPORTED_PRODUCT_CATEGORY, MOCK_STOCK_ALERTS } from '../mock/mockInventory';
+import type { SupplierCatalogItem } from './supplierPortalService';
+
+const resolveProductImageUrl = (imageUrl: string | null): string | null => {
+  if (!imageUrl) return null;
+  try {
+    return new URL(imageUrl, api.defaults.baseURL).toString();
+  } catch {
+    return imageUrl;
+  }
+};
+
+export interface SupplierInventoryStats {
+  totalProducts: number;
+  totalStockQuantity: number;
+  lowStockCount: number;
+  criticalCount: number;
+  totalCostValue: number;
+  totalRetailValue: number;
+}
+
+export interface SupplierProductionBatch {
+  id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  unit_production_cost: number | string;
+  produced_at: string;
+}
+
+interface SupplierCatalogApiItem {
+  product_id: string;
+  barcode: string;
+  name: string;
+  category_name: string;
+  store_category_id: string | null;
+  store_category_name: string | null;
+  image_url: string | null;
+  wholesale_price: number | string;
+  production_cost: number | string;
+  min_stock_alert: number;
+  stock_quantity: number;
+}
+
+interface UnifiedInventoryApiItem {
+  product_id: string;
+  barcode: string;
+  name: string;
+  unit: string | null;
+  category_name: string | null;
+  category_id: string | null;
+  system_category_name: string | null;
+  image_url: string | null;
+  stock_quantity: number;
+  cost_price: number | string;
+  selling_price: number | string;
+  min_stock_alert: number;
+}
+
+interface UnifiedInventoryApiResponse {
+  items: UnifiedInventoryApiItem[];
+  total_pages: number;
+  stats: {
+    total_products: number;
+    total_stock_quantity: number;
+    low_stock_count: number;
+    critical_count: number;
+    total_cost_value: number | string;
+    total_retail_value: number | string;
+  };
+}
+
+const mapSupplierCatalogItem = (item: SupplierCatalogApiItem): SupplierCatalogItem => ({
+  productId: item.product_id,
+  barcode: item.barcode,
+  name: item.name,
+  unit: 'sản phẩm',
+  wholesalePrice: Number(item.wholesale_price),
+  productionCost: Number(item.production_cost),
+  minStockAlert: item.min_stock_alert,
+  minOrderQuantity: 1,
+  categoryName: item.category_name,
+  storeCategoryId: item.store_category_id,
+  storeCategoryName: item.store_category_name,
+  imageUrl: resolveProductImageUrl(item.image_url),
+  availableQuantity: item.stock_quantity,
+});
+
+const mapUnifiedSupplierItem = (item: UnifiedInventoryApiItem): SupplierCatalogItem => ({
+  productId: item.product_id,
+  barcode: item.barcode,
+  name: item.name,
+  unit: item.unit || 'sản phẩm',
+  wholesalePrice: Number(item.selling_price),
+  productionCost: Number(item.cost_price),
+  minStockAlert: item.min_stock_alert,
+  minOrderQuantity: 1,
+  categoryName: item.system_category_name || 'Chưa phân loại',
+  storeCategoryId: item.category_id,
+  storeCategoryName: item.category_name,
+  imageUrl: resolveProductImageUrl(item.image_url),
+  availableQuantity: item.stock_quantity,
+});
 
 interface InventoryListApiResponse {
   items: Array<{
@@ -102,6 +204,64 @@ const createInitialProducts = (): InventoryProduct[] => {
 };
 
 export const inventoryService = {
+  async searchSupplierInventory(search: string): Promise<SupplierCatalogItem[]> {
+    const { data } = await api.get<{ items: SupplierCatalogApiItem[] }>('/supplier/inventory/search', {
+      params: { search, limit: 10 },
+    });
+    return data.items.map(mapSupplierCatalogItem);
+  },
+
+  async recordSupplierProduction(productId: string, quantity: number): Promise<SupplierCatalogItem> {
+    const { data } = await api.post<SupplierCatalogApiItem>('/supplier/production', {
+      product_id: productId,
+      quantity,
+    });
+    return mapSupplierCatalogItem(data);
+  },
+
+  async getSupplierProductionBatches(): Promise<SupplierProductionBatch[]> {
+    const { data } = await api.get<SupplierProductionBatch[]>('/supplier/production/batches');
+    return data;
+  },
+
+  async getSupplierInventory(): Promise<{ products: SupplierCatalogItem[]; stats: SupplierInventoryStats }> {
+    const { data } = await api.get<UnifiedInventoryApiResponse>('/inventory', { params: { page_size: 100 } });
+    const remainingPages = await Promise.all(Array.from({ length: data.total_pages - 1 }, (_, index) =>
+      api.get<UnifiedInventoryApiResponse>('/inventory', { params: { page: index + 2, page_size: 100 } }),
+    ));
+    return {
+      products: [...data.items, ...remainingPages.flatMap((page) => page.data.items)].map(mapUnifiedSupplierItem),
+      stats: {
+        totalProducts: data.stats.total_products,
+        totalStockQuantity: data.stats.total_stock_quantity,
+        lowStockCount: data.stats.low_stock_count,
+        criticalCount: data.stats.critical_count,
+        totalCostValue: Number(data.stats.total_cost_value),
+        totalRetailValue: Number(data.stats.total_retail_value),
+      },
+    };
+  },
+
+  async updateSupplierInventoryProduct(productId: string, payload: {
+    categoryId: string | null;
+    wholesalePrice: number;
+    productionCost?: number;
+    minStockAlert: number;
+  }): Promise<SupplierCatalogItem> {
+    const { data } = await api.patch<UnifiedInventoryApiItem>(`/inventory/${productId}`, {
+      category_id: payload.categoryId,
+      selling_price: payload.wholesalePrice,
+      ...(payload.productionCost !== undefined ? { cost_price: payload.productionCost } : {}),
+      min_stock_alert: payload.minStockAlert,
+    });
+    return mapUnifiedSupplierItem(data);
+  },
+
+  async adjustSupplierStock(productId: string, quantity: number, mode: 'absolute' | 'delta'): Promise<SupplierCatalogItem> {
+    const { data } = await api.patch<UnifiedInventoryApiItem>(`/inventory/${productId}`, { quantity, mode });
+    return mapUnifiedSupplierItem(data);
+  },
+
   async saveProduct(id: string, payload: UpdateProductPayload): Promise<InventoryProduct | null> {
     if (!MOCK_MODE) {
       const response = await api.patch<InventoryItemApiResponse>(`/inventory/${id}`, {
@@ -117,7 +277,7 @@ export const inventoryService = {
         unit: 'sản phẩm',
         categoryName: item.category_name || '',
         categoryId: item.category_id,
-        imageUrl: item.image_url,
+        imageUrl: resolveProductImageUrl(item.image_url),
         stockQuantity: item.stock_quantity,
         costPrice: Number(item.cost_price),
         sellingPrice: Number(item.selling_price),
@@ -149,7 +309,7 @@ export const inventoryService = {
           unit: 'sản phẩm',
           categoryName: item.category_name || '',
           categoryId: item.category_id,
-          imageUrl: item.image_url,
+          imageUrl: resolveProductImageUrl(item.image_url),
           stockQuantity: item.stock_quantity,
           costPrice: Number(item.cost_price),
           sellingPrice: Number(item.selling_price),
@@ -209,11 +369,10 @@ export const inventoryService = {
     localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(this.getCategories().filter((item) => item !== id).concat(name.trim())));
   },
 
-  async deleteStoreCategory(id: string, moveToCategoryId: string | null): Promise<void> {
-    if (!MOCK_MODE) { await api.delete(`/inventory/categories/${id}`,{data:{move_to_category_id:moveToCategoryId}}); return; }
+  async deleteStoreCategory(id: string): Promise<void> {
+    if (!MOCK_MODE) { await api.delete(`/inventory/categories/${id}`); return; }
     const products = this.getAllProducts();
-    if (products.some((p) => p.categoryName === id) && !moveToCategoryId) throw new Error('Hãy chọn danh mục nhận sản phẩm.');
-    this.saveProducts(products.map((p) => p.categoryName === id ? {...p,categoryName:moveToCategoryId || ''} : p));
+    if (products.some((p) => p.categoryName === id)) throw new Error('Không thể xóa danh mục đang có sản phẩm. Hãy gỡ danh mục khỏi sản phẩm trước.');
     localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(this.getCategories().filter((item) => item !== id)));
   },
 

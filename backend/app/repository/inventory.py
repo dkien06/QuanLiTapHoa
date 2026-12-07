@@ -5,6 +5,7 @@ from typing import List, Tuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
+from app.models.product import Product
 
 from app.models.inventory import StoreInventory
 
@@ -23,7 +24,7 @@ class InventoryRepository:
         query = (
             select(StoreInventory)
             .options(
-                joinedload(StoreInventory.product),
+                joinedload(StoreInventory.product).joinedload(Product.category),
                 joinedload(StoreInventory.store_category),
             )
             .where(StoreInventory.store_id == store_id)
@@ -37,7 +38,7 @@ class InventoryRepository:
         query = (
             select(StoreInventory)
             .options(
-                joinedload(StoreInventory.product),
+                joinedload(StoreInventory.product).joinedload(Product.category),
                 joinedload(StoreInventory.store_category),
             )
             .where(

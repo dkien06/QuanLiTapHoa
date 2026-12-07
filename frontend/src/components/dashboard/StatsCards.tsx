@@ -1,5 +1,5 @@
 import React from 'react';
-import { DollarSign, TrendingUp, Layers, PackageCheck, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { DollarSign, Layers, PackageCheck, AlertTriangle, ShieldAlert } from 'lucide-react';
 import type { FinancialSummary, OperationsSummary } from '../../types/analytics';
 import { StatCard } from './StatCard';
 
@@ -26,7 +26,6 @@ export const StatsCards: React.FC<StatsCardsProps> = ({ financial, operations, l
     {loading ? [0, 1, 2, 3].map((item) => <StatCard key={item} label="Đang tải" icon={<span />} loading />) : <>
       <StatCard label="Tổng Doanh Thu" icon={<DollarSign className="h-4 w-4" />} tone="blue">
         <p className="mt-3 text-2xl font-bold text-slate-900">{formatCurrency(financial?.total_revenue)}</p>
-        <div className="mt-2 flex flex-col gap-0.5 text-xs"><div className="flex items-center space-x-1.5 font-semibold text-emerald-600"><TrendingUp className="h-3.5 w-3.5" /><span>Lợi nhuận: {formatCurrency(financial?.total_profit)}</span>{financial?.profit_margin !== undefined && financial.profit_margin > 0 && <span className="rounded bg-emerald-50 px-1.5 py-0.2 text-[11px] text-emerald-700">{financial.profit_margin}%</span>}</div><div className="text-[11px] text-slate-400">Vốn: {formatCurrency(financial?.total_cost)}</div></div>
       </StatCard>
       <StatCard label="Sản Phẩm Khác Nhau Đã Bán" icon={<Layers className="h-4 w-4" />} tone="indigo">
         <div className="mt-3 flex items-baseline space-x-2"><p className="text-2xl font-bold text-slate-900">{formatNumber(operations?.total_distinct_products_sold)}</p><span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-600">Mặt hàng</span></div>

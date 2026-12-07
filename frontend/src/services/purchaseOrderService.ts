@@ -6,6 +6,64 @@ import type {
 import { inventoryService } from './inventoryService';
 import { requireMockMode } from '../mock/mockConfig';
 import { MOCK_SUPPLIERS, createMockInitialOrders } from '../mock/mockPurchaseOrders';
+import api from './api';
+import { MOCK_MODE } from '../mock/mockConfig';
+
+interface PurchaseOrderApiResponse {
+  id: string;
+  order_code: string;
+  type: 'B2B';
+  status: PurchaseOrderRecord['status'];
+  status_label: string;
+  supplier_id: string;
+  supplier_name: string;
+  supplier_phone?: string | null;
+  supplier_address?: string | null;
+  retailer_name: string;
+  retailer_phone?: string | null;
+  items: Array<{ product_id: string; barcode: string; name: string; unit: string; quantity: number; unit_price: number | string; subtotal: number | string }>;
+  total_amount: number | string;
+  note?: string | null;
+  cancellation_reason?: string | null;
+  created_at: string;
+  received_at?: string | null;
+}
+
+interface OrderSupplierApiResponse {
+  id: string;
+  name: string;
+  code: string;
+  phone?: string | null;
+  address?: string | null;
+  catalog: Array<{ product_id: string; barcode: string; name: string; unit: string; wholesale_price: number | string; min_order_quantity: number; category_name?: string | null; image_url?: string | null; available_quantity: number }>;
+}
+
+const mapApiOrder = (order: PurchaseOrderApiResponse): PurchaseOrderRecord => ({
+  id: order.id,
+  orderCode: order.order_code,
+  type: 'B2B',
+  status: order.status,
+  statusLabel: order.status_label,
+  supplierId: order.supplier_id,
+  supplierName: order.supplier_name,
+  retailerName: order.retailer_name,
+  retailerPhone: order.retailer_phone || undefined,
+  supplierPhone: order.supplier_phone || undefined,
+  supplierAddress: order.supplier_address || undefined,
+  items: order.items.map((item) => ({
+    productId: item.product_id,
+    barcode: item.barcode,
+    name: item.name,
+    unit: item.unit,
+    quantity: item.quantity,
+    unitPrice: Number(item.unit_price),
+    subtotal: Number(item.subtotal),
+  })),
+  totalAmount: Number(order.total_amount),
+  note: order.cancellation_reason ? `Lý do hủy: ${order.cancellation_reason}` : order.note || undefined,
+  createdAt: order.created_at,
+  receivedAt: order.received_at || undefined,
+});
 
 const PO_STORAGE_KEY = 'purchase_orders_history_store';
 
@@ -18,6 +76,41 @@ const generateOrderCode = (type: 'B2B' | 'MANUAL') => {
 };
 
 export const purchaseOrderService = {
+  async getSuppliersForOrder(): Promise<Supplier[]> {
+    if (MOCK_MODE) return this.getSuppliers();
+    const { data } = await api.get<OrderSupplierApiResponse[]>('/purchase-orders/suppliers');
+    return data.map((supplier) => ({
+      id: supplier.id,
+      name: supplier.name,
+      code: supplier.code,
+      phone: supplier.phone || '',
+      address: supplier.address || '',
+      catalog: supplier.catalog.map((item) => ({
+        productId: item.product_id,
+        barcode: item.barcode,
+        name: item.name,
+        unit: item.unit,
+        wholesalePrice: Number(item.wholesale_price),
+        minOrderQuantity: item.min_order_quantity,
+        categoryName: item.category_name || '',
+        imageUrl: item.image_url || null,
+      })),
+    }));
+  },
+
+  async listApiOrders(): Promise<PurchaseOrderRecord[]> {
+    const { data } = await api.get<PurchaseOrderApiResponse[]>('/purchase-orders');
+    return data.map(mapApiOrder);
+  },
+
+  async updateApiOrderStatus(orderId: string, nextStatus: PurchaseOrderRecord['status'], reason?: string): Promise<PurchaseOrderRecord> {
+    const { data } = await api.patch<PurchaseOrderApiResponse>(`/purchase-orders/${orderId}/status`, {
+      status: nextStatus,
+      reason,
+    });
+    return mapApiOrder(data);
+  },
+
   // Lấy danh sách xưởng liên kết
   getSuppliers(): Supplier[] {
     requireMockMode('Danh sách xưởng');
@@ -227,6 +320,14 @@ export const purchaseOrderService = {
     orderItems: Array<{ productId: string; quantity: number }>,
     note?: string
   ): Promise<PurchaseOrderRecord> {
+    if (!MOCK_MODE) {
+      const { data } = await api.post<PurchaseOrderApiResponse>('/purchase-orders', {
+        supplier_id: supplierId,
+        items: orderItems.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
+        note,
+      });
+      return mapApiOrder(data);
+    }
     requireMockMode('Đặt hàng tại xưởng');
     await new Promise((resolve) => setTimeout(resolve, 300));
 

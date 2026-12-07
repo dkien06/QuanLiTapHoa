@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { Supplier } from '../../types/purchaseOrder';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
 import { Factory, MapPin, Search, Clock3, Plus, Minus, Send, AlertCircle, X } from 'lucide-react';
 
@@ -6,7 +7,8 @@ interface B2BOrderFormTabProps { onOrderSuccess: (orderCode: string) => void; on
 const RECENT_KEY = 'recent_supplier_search_store';
 
 export const B2BOrderFormTab: React.FC<B2BOrderFormTabProps> = ({ onOrderSuccess, onCancel }) => {
-  const suppliers = purchaseOrderService.getSuppliers();
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [isLoadingSuppliers, setIsLoadingSuppliers] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [recentIds, setRecentIds] = useState<string[]>(() => {
@@ -16,6 +18,14 @@ export const B2BOrderFormTab: React.FC<B2BOrderFormTabProps> = ({ onOrderSuccess
   const [orderNote, setOrderNote] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useEffect(() => {
+    let active = true;
+    purchaseOrderService.getSuppliersForOrder()
+      .then((items) => { if (active) setSuppliers(items); })
+      .catch((error: unknown) => { if (active) setErrorMessage(error instanceof Error ? error.message : 'Không thể tải danh sách xưởng.'); })
+      .finally(() => { if (active) setIsLoadingSuppliers(false); });
+    return () => { active = false; };
+  }, []);
   const currentSupplier = suppliers.find(s => s.id === selectedSupplierId);
   const matchingSuppliers = useMemo(() => suppliers.filter(s => `${s.name} ${s.code} ${s.address}`.toLowerCase().includes(search.trim().toLowerCase())), [suppliers, search]);
   const recentSuppliers = recentIds.map(id => suppliers.find(s => s.id === id)).filter((s): s is NonNullable<typeof s> => Boolean(s));
@@ -54,6 +64,8 @@ export const B2BOrderFormTab: React.FC<B2BOrderFormTabProps> = ({ onOrderSuccess
       <label htmlFor="supplier-search" className="mb-2 block text-sm font-bold text-slate-800">Tìm xưởng hoặc nhà cung cấp</label>
       <div className="relative"><Search className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"/><input id="supplier-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Nhập tên xưởng, mã hoặc khu vực..." className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-10 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"/>{search && <button type="button" onClick={() => setSearch('')} aria-label="Xóa nội dung tìm kiếm" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><X className="h-4 w-4"/></button>}</div>
       {!currentSupplier && <div className="mt-4">
+        {isLoadingSuppliers && <p className="rounded-lg bg-white p-4 text-sm text-slate-500">Đang tải danh sách xưởng…</p>}
+        {!isLoadingSuppliers && suppliers.length === 0 && <p className="rounded-lg bg-white p-4 text-sm text-slate-500">Hiện chưa có xưởng nào có sẵn hàng.</p>}
         {!search.trim() && recentSuppliers.length > 0 && <div className="mb-4"><p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500"><Clock3 className="h-3.5 w-3.5"/>Xưởng đã xem gần đây</p><div className="flex flex-wrap gap-2">{recentSuppliers.map(supplier => <button key={supplier.id} type="button" onClick={() => selectSupplier(supplier.id)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-700">{supplier.name}</button>)}</div></div>}
         <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{search.trim() ? `Kết quả (${matchingSuppliers.length})` : 'Gợi ý xưởng'}</p>
         <div className="grid gap-2 sm:grid-cols-2">{matchingSuppliers.map(supplier => <button key={supplier.id} type="button" onClick={() => selectSupplier(supplier.id)} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-blue-400 hover:shadow-sm"><span className="rounded-lg bg-blue-50 p-2 text-blue-600"><Factory className="h-5 w-5"/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-800">{supplier.name}</span><span className="mt-1 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3 shrink-0"/>{supplier.address}</span></span><span className="mt-1 shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500">{supplier.catalog.length} SP</span></button>)}</div>

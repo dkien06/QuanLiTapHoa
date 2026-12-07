@@ -92,54 +92,54 @@ ON CONFLICT (store_id, product_id) DO UPDATE SET
 INSERT INTO sales_orders (id, store_id, cashier_id, total_amount, payment_method, created_at)
 VALUES ('d1000000-0000-0000-0000-000000000001', 'c39e9ba4-0b8b-484e-8f56-90515e0cb0ac', 'ce1c37e4-08d2-4c73-b3df-72bfca7a57f2', 406000.00, 'CASH', NOW() - INTERVAL '1 day 3 hours');
 
-INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price, unit_cost) VALUES
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000001', 2, 110000.00, 92000.00), -- 2 Thùng mì
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000002', 2, 58000.00, 48000.00),   -- 2 Lốc Coca
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000003', 2, 35000.00, 28000.00);   -- 2 Vỉ sữa chua
+INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price) VALUES
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000001', 2, 110000.00), -- 2 Thùng mì
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000002', 2, 58000.00),   -- 2 Lốc Coca
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000003', 2, 35000.00);   -- 2 Vỉ sữa chua
 
 -- Đơn hàng 2: Khách mua Bột giặt Omo + Dầu ăn Simply + Sunlight (Tổng: 255.000 đ)
 INSERT INTO sales_orders (id, store_id, cashier_id, total_amount, payment_method, created_at)
 VALUES ('d1000000-0000-0000-0000-000000000002', 'c39e9ba4-0b8b-484e-8f56-90515e0cb0ac', 'ce1c37e4-08d2-4c73-b3df-72bfca7a57f2', 255000.00, 'TRANSFER', NOW() - INTERVAL '2 days 5 hours');
 
-INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price, unit_cost) VALUES
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000005', 1, 160000.00, 130000.00), -- 1 Túi OMO
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000004', 1, 65000.00, 53000.00),   -- 1 Chai Simply
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000009', 1, 30000.00, 23000.00);   -- 1 Chai Sunlight
+INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price) VALUES
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000005', 1, 160000.00), -- 1 Túi OMO
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000004', 1, 65000.00),   -- 1 Chai Simply
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000009', 1, 30000.00);   -- 1 Chai Sunlight
 
 -- Đơn hàng 3: Đơn số lượng lớn (Mì Hảo Hảo 25 thùng + Coca 20 lốc) (Tổng: 3.910.000 đ)
 INSERT INTO sales_orders (id, store_id, cashier_id, total_amount, payment_method, created_at)
 VALUES ('d1000000-0000-0000-0000-000000000003', 'c39e9ba4-0b8b-484e-8f56-90515e0cb0ac', 'ce1c37e4-08d2-4c73-b3df-72bfca7a57f2', 3910000.00, 'TRANSFER', NOW() - INTERVAL '3 days 1 hour');
 
-INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price, unit_cost) VALUES
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000001', 25, 110000.00, 92000.00), -- 25 Thùng mì
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000002', 20, 58000.00, 48000.00);  -- 20 Lốc Coca
+INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price) VALUES
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000001', 25, 110000.00), -- 25 Thùng mì
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000002', 20, 58000.00);  -- 20 Lốc Coca
 
 -- Đơn hàng 4: Khách mua Bánh Chocopie + Snack Lays + Xúc xích (Tổng: 146.000 đ)
 INSERT INTO sales_orders (id, store_id, cashier_id, total_amount, payment_method, created_at)
 VALUES ('d1000000-0000-0000-0000-000000000004', 'c39e9ba4-0b8b-484e-8f56-90515e0cb0ac', 'ce1c37e4-08d2-4c73-b3df-72bfca7a57f2', 146000.00, 'CASH', NOW() - INTERVAL '12 hours');
 
-INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price, unit_cost) VALUES
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000010', 1, 52000.00, 42000.00), -- 1 Hộp Chocopie
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000011', 2, 22000.00, 16000.00), -- 2 Gói Lays
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000012', 2, 25000.00, 18000.00); -- 2 Gói Xúc xích
+INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price) VALUES
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000010', 1, 52000.00), -- 1 Hộp Chocopie
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000011', 2, 22000.00), -- 2 Gói Lays
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000012', 2, 25000.00); -- 2 Gói Xúc xích
 
 -- Đơn hàng 5: Khách mua Redbull + Sữa tươi Vinamilk + Nước mắm (Tổng: 177.000 đ)
 INSERT INTO sales_orders (id, store_id, cashier_id, total_amount, payment_method, created_at)
 VALUES ('d1000000-0000-0000-0000-000000000005', 'c39e9ba4-0b8b-484e-8f56-90515e0cb0ac', 'ce1c37e4-08d2-4c73-b3df-72bfca7a57f2', 177000.00, 'CASH', NOW() - INTERVAL '4 hours');
 
-INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price, unit_cost) VALUES
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000006', 4, 14000.00, 10000.00), -- 4 Lon Redbull
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000007', 2, 35000.00, 28000.00), -- 2 Lốc Sữa tươi
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000008', 1, 29000.00, 22000.00), -- 1 Chai Nước mắm
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000003', 1, 30000.00, 24000.00); -- 1 Vỉ sữa chua
+INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price) VALUES
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000006', 4, 14000.00), -- 4 Lon Redbull
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000007', 2, 35000.00), -- 2 Lốc Sữa tươi
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000008', 1, 29000.00), -- 1 Chai Nước mắm
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000005', 'c1000000-0000-0000-0000-000000000003', 1, 30000.00); -- 1 Vỉ sữa chua
 
 -- Đơn hàng 6: Đơn hôm nay (Bột giặt Omo + Mì Hảo Hảo + Coca) (Tổng: 386.000 đ)
 INSERT INTO sales_orders (id, store_id, cashier_id, total_amount, payment_method, created_at)
 VALUES ('d1000000-0000-0000-0000-000000000006', 'c39e9ba4-0b8b-484e-8f56-90515e0cb0ac', 'ce1c37e4-08d2-4c73-b3df-72bfca7a57f2', 386000.00, 'TRANSFER', NOW() - INTERVAL '1 hour');
 
-INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price, unit_cost) VALUES
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000006', 'c1000000-0000-0000-0000-000000000005', 1, 160000.00, 130000.00), -- 1 Túi OMO
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000006', 'c1000000-0000-0000-0000-000000000001', 1, 110000.00, 92000.00),  -- 1 Thùng mì
-  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000006', 'c1000000-0000-0000-0000-000000000002', 2, 58000.00, 48000.00);   -- 2 Lốc Coca
+INSERT INTO sales_order_items (id, sales_order_id, product_id, quantity, unit_price) VALUES
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000006', 'c1000000-0000-0000-0000-000000000005', 1, 160000.00), -- 1 Túi OMO
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000006', 'c1000000-0000-0000-0000-000000000001', 1, 110000.00),  -- 1 Thùng mì
+  (gen_random_uuid(), 'd1000000-0000-0000-0000-000000000006', 'c1000000-0000-0000-0000-000000000002', 2, 58000.00);   -- 2 Lốc Coca
 
 COMMIT;

@@ -6,7 +6,7 @@ export const ORDER_TRACKING_STATUSES: {
   tone: 'amber' | 'blue' | 'violet' | 'emerald';
 }[] = [
   { status: 'PENDING', label: 'Cần xác nhận', tone: 'amber' },
-  { status: 'CONFIRMED', label: 'Chờ lấy hàng', tone: 'blue' },
+  { status: 'CONFIRMED', label: 'Cần lấy hàng', tone: 'blue' },
   { status: 'SHIPPING', label: 'Đang giao hàng', tone: 'violet' },
   { status: 'RECEIVED', label: 'Đã giao thành công', tone: 'emerald' },
 ];

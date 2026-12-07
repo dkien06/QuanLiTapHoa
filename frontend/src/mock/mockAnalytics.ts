@@ -4,9 +4,6 @@ import type { FinancialSummary, OperationsSummary, TopSellingProduct, CategoryDi
 
 export const MOCK_FINANCIAL_SUMMARY: FinancialSummary = {
   total_revenue: 15_480_000,
-  total_cost: 11_850_000,
-  total_profit: 3_630_000,
-  profit_margin: 23.4,
 };
 
 export const MOCK_OPERATIONS_SUMMARY: OperationsSummary = {

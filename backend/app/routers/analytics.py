@@ -25,13 +25,13 @@ async def get_analytics_service(db: AsyncSession = Depends(get_db)) -> Analytics
 
 
 # =====================================================================
-# API 1: Tổng Doanh thu - Tổng Vốn - Tổng Lợi nhuận
+# API 1: Tổng doanh thu
 # =====================================================================
 @router.get(
     "/financial-summary",
     response_model=FinancialSummaryResponse,
     status_code=status.HTTP_200_OK,
-    summary="Lấy tổng doanh thu, tổng vốn và tổng lợi nhuận",
+    summary="Lấy tổng doanh thu",
 )
 async def get_financial_summary(
     time_range: Optional[str] = Query(
@@ -51,11 +51,7 @@ async def get_financial_summary(
     service: AnalyticsService = Depends(get_analytics_service),
 ):
     """
-    **API 1: Thống kê Tài chính (Financial Summary)**
-    - **Tổng doanh thu** (`total_revenue`): Tổng tiền thu về từ các đơn bán hàng (`sales_orders`).
-    - **Tổng vốn** (`total_cost`): Tổng chi phí giá vốn của các mặt hàng đã bán ra (`sales_order_items.quantity * unit_cost`).
-    - **Tổng lợi nhuận** (`total_profit`): Doanh thu - Vốn.
-    - **Tỷ suất lợi nhuận** (`profit_margin`): Tính theo tỷ lệ phần trăm (%).
+    **API 1: Tổng doanh thu** từ các đơn bán hàng trong khoảng thời gian đã chọn.
     """
     return await service.get_financial_summary(
         store_id=current_user.store_id,

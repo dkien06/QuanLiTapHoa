@@ -6,6 +6,7 @@ export interface InventoryProduct {
   name: string;
   unit: string;
   categoryName: string;
+  systemCategoryName?: string | null;
   categoryId?: string | null;
   imageUrl?: string | null;
   stockQuantity: number;
@@ -18,6 +19,7 @@ export interface InventoryProduct {
 
 export interface UpdateProductPayload {
   sellingPrice: number;
+  costPrice?: number;
   minStockAlert: number;
   categoryId?: string | null;
 }

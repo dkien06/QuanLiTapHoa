@@ -31,6 +31,7 @@ class InventoryListItem(BaseModel):
     unit: Optional[str] = None
     category_id: Optional[uuid.UUID] = None
     category_name: Optional[str] = None
+    system_category_name: Optional[str] = None
     image_url: Optional[str] = None
     stock_quantity: int
     cost_price: Decimal
@@ -60,9 +61,12 @@ class InventoryListResponse(BaseModel):
 
 
 class InventoryUpdateRequest(BaseModel):
-    selling_price: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
-    min_stock_alert: int = Field(ge=0)
+    selling_price: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    cost_price: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    min_stock_alert: Optional[int] = Field(default=None, ge=0)
     category_id: Optional[uuid.UUID] = None
+    quantity: Optional[int] = None
+    mode: str = Field(default="absolute", pattern="^(absolute|delta)$")
 
 
 class StoreCategoryItem(BaseModel):

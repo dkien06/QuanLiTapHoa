@@ -70,7 +70,7 @@ class AnalyticsService:
         return None, None
 
     # ---------------------------------------------------------
-    # Nghiệp vụ API 1: Doanh thu - Vốn - Lợi nhuận
+    # Nghiệp vụ API 1: Doanh thu
     # ---------------------------------------------------------
 
     async def get_financial_summary(
@@ -93,18 +93,8 @@ class AnalyticsService:
         )
 
         total_revenue = data.get("total_revenue", Decimal("0.00"))
-        total_cost = data.get("total_cost", Decimal("0.00"))
-        total_profit = total_revenue - total_cost
-
-        profit_margin = 0.0
-        if total_revenue > 0:
-            profit_margin = round(float((total_profit / total_revenue) * 100), 2)
-
         return FinancialSummaryResponse(
             total_revenue=total_revenue,
-            total_cost=total_cost,
-            total_profit=total_profit,
-            profit_margin=profit_margin,
         )
 
     # ---------------------------------------------------------

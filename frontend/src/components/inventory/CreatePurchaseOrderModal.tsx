@@ -11,6 +11,7 @@ interface CreatePurchaseOrderModalProps {
   onB2BSuccess: (orderCode: string) => void;
   onManualSuccess: (orderCode: string, productName: string, quantity: number) => void;
   initialTab?: PurchaseOrderTab;
+  enableManual?: boolean;
 }
 
 export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> = ({
@@ -19,15 +20,16 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
   onB2BSuccess,
   onManualSuccess,
   initialTab = 'B2B',
+  enableManual = true,
 }) => {
   const [activeTab, setActiveTab] = useState<PurchaseOrderTab>(initialTab);
 
   // Synchronize tab if initialTab changes when opening
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab);
+              setActiveTab(enableManual ? initialTab : 'B2B');
     }
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, enableManual]);
 
   // Handle ESC key to close
   useEffect(() => {
@@ -105,7 +107,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
               </span>
             </button>
 
-            <button
+            {enableManual && <button
               type="button"
               onClick={() => setActiveTab('MANUAL')}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
@@ -121,7 +123,7 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
               }`}>
                 Cộng kho ngay
               </span>
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -149,12 +151,12 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
             />
           </div>
 
-          <div className={activeTab === 'MANUAL' ? 'block' : 'hidden'}>
+          {enableManual && <div className={activeTab === 'MANUAL' ? 'block' : 'hidden'}>
             <ManualImportFormTab
               onImportSuccess={onManualSuccess}
               onCancel={onClose}
             />
-          </div>
+          </div>}
         </div>
       </div>
     </div>

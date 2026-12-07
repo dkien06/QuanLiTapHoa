@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Boxes,
   Layers,
-  CircleDollarSign,
   Filter,
   Plus,
 } from 'lucide-react';
@@ -23,6 +22,8 @@ interface InventoryFilterBarProps {
   totalFiltered: number;
   totalAll: number;
   onOpenCreatePOModal?: () => void;
+  stockUnitLabel?: string;
+  lowStockLabel?: string;
 }
 
 export const InventoryFilterBar: React.FC<InventoryFilterBarProps> = ({
@@ -37,11 +38,13 @@ export const InventoryFilterBar: React.FC<InventoryFilterBarProps> = ({
   totalFiltered,
   totalAll,
   onOpenCreatePOModal,
+  stockUnitLabel = 'cái/lon',
+  lowStockLabel = 'Sắp hết hàng',
 }) => {
   return (
     <div className="space-y-4">
       {/* 4 Mini KPI Cards Ribbon */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {/* Card 1: Tổng mã hàng */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
@@ -61,7 +64,7 @@ export const InventoryFilterBar: React.FC<InventoryFilterBarProps> = ({
             <p className="text-xs font-medium text-slate-500">Tổng Số Lượng Tồn</p>
             <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
               {stats.totalStockQuantity.toLocaleString('vi-VN')}{' '}
-              <span className="text-xs font-normal text-slate-500">cái/lon</span>
+              <span className="text-xs font-normal text-slate-500">{stockUnitLabel}</span>
             </p>
           </div>
           <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200/60">
@@ -72,7 +75,7 @@ export const InventoryFilterBar: React.FC<InventoryFilterBarProps> = ({
         {/* Card 3: Cảnh báo sắp hết hàng */}
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium text-slate-500">Sắp Hết & Cần Nhập</p>
+            <p className="text-xs font-medium text-slate-500">{lowStockLabel}</p>
             <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-0.5">
               {stats.lowStockCount}{' '}
               <span className="text-xs font-medium text-amber-800">
@@ -85,18 +88,6 @@ export const InventoryFilterBar: React.FC<InventoryFilterBarProps> = ({
           </div>
         </div>
 
-        {/* Card 4: Tổng giá trị vốn */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Giá Trị Kho (Giá Vốn)</p>
-            <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-0.5">
-              {stats.totalCostValue.toLocaleString('vi-VN')} <span className="text-xs font-normal text-slate-500">đ</span>
-            </p>
-          </div>
-          <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center border border-purple-200/60">
-            <CircleDollarSign className="w-4 h-4" />
-          </div>
-        </div>
       </div>
 
       {/* Control Bar: Search + Category Filter + Low Stock Toggle */}

@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   ArrowRight,
   Boxes,
   ClipboardList,
@@ -17,6 +16,7 @@ import {
   supplierPortalService,
   type SupplierCatalogItem,
 } from '../../services/supplierPortalService';
+import { supplierDashboardService, type SupplierDashboardData } from '../../services/supplierDashboardService';
 
 interface SupplierDashboardProps {
   user: User;
@@ -57,49 +57,52 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
   const [orders, setOrders] = useState<PurchaseOrderRecord[]>(() =>
     MOCK_MODE ? supplierPortalService.getOrders(user.storeId) : [],
   );
+  const [dashboardData, setDashboardData] = useState<SupplierDashboardData | null>(null);
+  const [loading, setLoading] = useState(!MOCK_MODE);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (MOCK_MODE) return;
+    let cancelled = false;
+    setLoading(true);
+    supplierDashboardService.getDashboard(user.storeName)
+      .then((data) => {
+        if (cancelled) return;
+        setDashboardData(data);
+        setOrders(data.openOrders);
+        setError('');
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return;
+        setError(reason instanceof Error ? reason.message : 'Không thể tải dữ liệu dashboard nhà cung ứng.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [user.storeName]);
+
   const pendingOrders = useMemo(
-    () => orders.filter((order) => order.status === 'PENDING').length,
-    [orders],
+    () => dashboardData?.pendingOrders ?? orders.filter((order) => order.status === 'PENDING').length,
+    [dashboardData, orders],
   );
   const activeOrders = useMemo(
-    () => orders.filter((order) => order.status === 'CONFIRMED' || order.status === 'SHIPPING').length,
-    [orders],
+    () => dashboardData
+      ? dashboardData.confirmedOrders + dashboardData.shippingOrders
+      : orders.filter((order) => order.status === 'CONFIRMED' || order.status === 'SHIPPING').length,
+    [dashboardData, orders],
   );
   const totalStock = useMemo(
-    () => catalog.reduce((sum, item) => sum + item.availableQuantity, 0),
-    [catalog],
+    () => dashboardData?.totalStockQuantity ?? catalog.reduce((sum, item) => sum + item.availableQuantity, 0),
+    [catalog, dashboardData],
   );
   const revenue = useMemo(
-    () => orders
+    () => dashboardData?.monthlyOrderValue ?? orders
       .filter((order) => order.status !== 'CANCELLED')
       .reduce((sum, order) => sum + order.totalAmount, 0),
-    [orders],
+    [dashboardData, orders],
   );
-
-  const runAction = (action: () => void, successMessage: string) => {
-    setNotice('');
-    setError('');
-    try {
-      action();
-      setNotice(successMessage);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể cập nhật dữ liệu.');
-    }
-  };
-
-  const changeOrderStatus = (orderId: string, status: 'CONFIRMED' | 'SHIPPING') => {
-    const successMessage = status === 'CONFIRMED'
-      ? 'Đã xác nhận đơn hàng.'
-      : 'Đã chuyển đơn sang trạng thái đang giao và trừ kho thành phẩm.';
-
-    runAction(() => {
-      setOrders(supplierPortalService.updateOrderStatus(user.storeId, orderId, status, companyId));
-      setCatalog(supplierPortalService.getCatalog(user.storeId, companyId));
-    }, successMessage);
-  };
 
   const saveCatalog = (
     productId: string,
@@ -115,23 +118,6 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
     setNotice('Đã lưu thông tin sản phẩm.');
     setError('');
   };
-
-  if (!MOCK_MODE) {
-    return (
-      <section className="rounded-2xl border border-amber-200 bg-white p-6">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="mt-0.5 h-5 w-5 text-amber-600" />
-          <div>
-            <h3 className="font-bold text-slate-900">Dashboard nhà cung ứng chưa nối API</h3>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              Giao diện và quy trình mẫu đã sẵn sàng. Cần bổ sung API cho danh mục nhà cung ứng,
-              đơn đặt hàng và lịch sử sản xuất để dùng dữ liệu thật.
-            </p>
-          </div>
-        </div>
-      </section>
-    );
-  }
 
   const visibleOrders = activeMenu === 'OVERVIEW'
     ? orders
@@ -178,6 +164,11 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
           {error}
         </div>
       )}
+      {loading && (
+        <div role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          Đang tải dữ liệu dashboard...
+        </div>
+      )}
 
       {activeMenu === 'OVERVIEW' && (
         <>
@@ -205,7 +196,7 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
             />
             <StatCard
               icon={<Wallet className="h-5 w-5" />}
-              label="Giá trị đơn không bị hủy"
+              label="Giá trị đơn tháng này"
               value={money(revenue)}
               tone="violet"
               onClick={() => onSelectMenu('SUPPLIER_ORDERS')}
@@ -213,10 +204,16 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
           </div>
 
           <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
-            <OrderPanel orders={visibleOrders} onStatus={changeOrderStatus} compact />
+            <OrderPanel
+              orders={visibleOrders}
+              compact
+              onViewAll={() => onSelectMenu('SUPPLIER_ORDERS')}
+            />
             <OperationsPanel
               orders={orders}
               pendingOrders={pendingOrders}
+              confirmedOrders={dashboardData?.confirmedOrders}
+              shippingOrders={dashboardData?.shippingOrders}
               totalStock={totalStock}
               onCreateProduct={() => onSelectMenu('NEW_PRODUCT')}
             />
@@ -225,7 +222,7 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
       )}
 
       {activeMenu === 'SUPPLIER_ORDERS' && (
-        <OrderPanel orders={orders} onStatus={changeOrderStatus} />
+        <OrderPanel orders={orders} onViewAll={() => onSelectMenu('SUPPLIER_ORDERS')} />
       )}
 
       {activeMenu === 'CATALOG' && (
@@ -250,11 +247,15 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
 function OperationsPanel({
   orders,
   pendingOrders,
+  confirmedOrders,
+  shippingOrders,
   totalStock,
   onCreateProduct,
 }: {
   orders: PurchaseOrderRecord[];
   pendingOrders: number;
+  confirmedOrders?: number;
+  shippingOrders?: number;
   totalStock: number;
   onCreateProduct: () => void;
 }) {
@@ -262,12 +263,12 @@ function OperationsPanel({
     { label: 'Đơn mới', value: pendingOrders, color: 'bg-amber-500' },
     {
       label: 'Đã xác nhận',
-      value: orders.filter((order) => order.status === 'CONFIRMED').length,
+      value: confirmedOrders ?? orders.filter((order) => order.status === 'CONFIRMED').length,
       color: 'bg-blue-500',
     },
     {
       label: 'Đang giao',
-      value: orders.filter((order) => order.status === 'SHIPPING').length,
+      value: shippingOrders ?? orders.filter((order) => order.status === 'SHIPPING').length,
       color: 'bg-violet-500',
     },
     { label: 'Sẵn sàng trong kho', value: totalStock, color: 'bg-emerald-500' },
@@ -310,11 +311,11 @@ function OperationsPanel({
 
 interface OrderPanelProps {
   orders: PurchaseOrderRecord[];
-  onStatus: (id: string, status: 'CONFIRMED' | 'SHIPPING') => void;
+  onViewAll: () => void;
   compact?: boolean;
 }
 
-function OrderPanel({ orders, onStatus, compact = false }: OrderPanelProps) {
+function OrderPanel({ orders, onViewAll, compact = false }: OrderPanelProps) {
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-200 p-5">
@@ -323,10 +324,16 @@ function OrderPanel({ orders, onStatus, compact = false }: OrderPanelProps) {
             {compact ? 'Đơn cần xử lý' : 'Đơn đặt từ cửa hàng'}
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Xác nhận đơn, chuẩn bị hàng và cập nhật giao nhận.
+            Thông tin các đơn đang mở; vào trang xử lý để cập nhật trạng thái.
           </p>
         </div>
-        <ClipboardList className="h-5 w-5 text-blue-600" />
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900"
+        >
+          Xem tất cả đơn <ArrowRight className="h-4 w-4" />
+        </button>
       </div>
 
       {orders.length === 0 ? (
@@ -335,22 +342,14 @@ function OrderPanel({ orders, onStatus, compact = false }: OrderPanelProps) {
         </div>
       ) : (
         <div className="divide-y divide-slate-100">
-          {orders.map((order) => (
-            <OrderRow key={order.id} order={order} onStatus={onStatus} />
-          ))}
+            {orders.map((order) => <OrderRow key={order.id} order={order} />)}
         </div>
       )}
     </section>
   );
 }
 
-function OrderRow({
-  order,
-  onStatus,
-}: {
-  order: PurchaseOrderRecord;
-  onStatus: (id: string, status: 'CONFIRMED' | 'SHIPPING') => void;
-}) {
+function OrderRow({ order }: { order: PurchaseOrderRecord }) {
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -361,9 +360,7 @@ function OrderRow({
           <p className="mt-1 text-sm font-semibold text-slate-900">
             {order.items.length} mặt hàng · {itemCount} sản phẩm
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {formatDate(order.createdAt)}{order.note ? ` · ${order.note}` : ''}
-          </p>
+          <p className="mt-1 text-xs text-slate-500">{formatDate(order.createdAt)}</p>
         </div>
         <div className="text-right">
           <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${statusStyle[order.status]}`}>
@@ -381,28 +378,6 @@ function OrderRow({
         ))}
       </div>
 
-      {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
-        <div className="mt-4 flex justify-end">
-          {order.status === 'PENDING' ? (
-            <button
-              type="button"
-              onClick={() => onStatus(order.id, 'CONFIRMED')}
-              className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700"
-            >
-              Xác nhận đơn
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onStatus(order.id, 'SHIPPING')}
-              className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-700"
-            >
-              <Truck className="h-4 w-4" />
-              Bắt đầu giao hàng
-            </button>
-          )}
-        </div>
-      )}
     </article>
   );
 }

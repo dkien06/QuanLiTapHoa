@@ -9,7 +9,6 @@ import {
   Truck,
   CheckCircle2,
   AlertCircle,
-  TrendingUp,
   Sparkles,
 } from 'lucide-react';
 
@@ -62,8 +61,6 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
   const sellingPrice = parseFloat(sellingPriceInput) || 0;
 
   const totalCost = quantity * costPrice;
-  const profitPerItem = sellingPrice - costPrice;
-  const profitMargin = costPrice > 0 ? Math.round((profitPerItem / costPrice) * 100) : 0;
 
   // Gợi ý nhanh các nguồn nhập hàng ngoài phổ biến
   const handleSubmit = async (e: React.FormEvent) => {
@@ -279,12 +276,6 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
                 đ
               </span>
             </div>
-            {profitMargin > 0 && (
-              <p className="text-[11px] text-emerald-700 font-semibold mt-0.5 flex items-center justify-end gap-1">
-                <TrendingUp className="w-3 h-3" />
-                <span>Lời +{profitPerItem.toLocaleString('vi-VN')} đ ({profitMargin}%)</span>
-              </p>
-            )}
           </div>
         </div>
       </div>

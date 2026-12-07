@@ -60,6 +60,8 @@ export interface PurchaseOrderRecord {
   supplierName: string;
   retailerName?: string;
   retailerPhone?: string;
+  supplierPhone?: string;
+  supplierAddress?: string;
   items: Array<{
     productId?: string;
     barcode: string;

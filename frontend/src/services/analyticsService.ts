@@ -11,7 +11,7 @@ import type {
 
 export const analyticsService = {
   /**
-   * Lấy thống kê tài chính: Tổng Doanh thu, Tổng Vốn, Tổng Lợi nhuận
+   * Lấy tổng doanh thu trong khoảng thời gian đã chọn
    */
   async getFinancialSummary(
     timeRange?: TimeRangeFilter | string,

@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -20,7 +20,7 @@ from app.repository.inventory import normalize_search_text
 from app.models.store import StoreCategory
 from app.models.inventory import StoreInventory
 from app.schemas.inventory import (
-    StoreCategoryCreateRequest, StoreCategoryDeleteRequest,
+    StoreCategoryCreateRequest,
     StoreCategoryItem, StoreCategoryListResponse, StoreCategoryUpdateRequest,
 )
 
@@ -42,18 +42,28 @@ async def update_inventory_item(
     if item is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm trong kho.")
 
-    item.selling_price = payload.selling_price
-    item.low_stock_threshold = payload.min_stock_alert
+    if payload.quantity is not None:
+        next_quantity = payload.quantity if payload.mode == "absolute" else item.quantity + payload.quantity
+        if next_quantity < 0:
+            raise HTTPException(status_code=422, detail="Tồn kho sau điều chỉnh không được âm.")
+        item.quantity = next_quantity
+    if payload.selling_price is not None:
+        item.selling_price = payload.selling_price
+    if payload.cost_price is not None:
+        item.cost_price = payload.cost_price
+    if payload.min_stock_alert is not None:
+        item.low_stock_threshold = payload.min_stock_alert
     category = None
-    if payload.category_id is not None:
+    if "category_id" in payload.model_fields_set and payload.category_id is not None:
         category = await db.scalar(select(StoreCategory).where(
             StoreCategory.id == payload.category_id,
             StoreCategory.store_id == current_user.store_id,
         ))
         if category is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy danh mục trong cửa hàng.")
-    item.store_category_id = payload.category_id
-    item.store_category = category
+    if "category_id" in payload.model_fields_set:
+        item.store_category_id = payload.category_id
+        item.store_category = category
     await db.commit()
     await db.refresh(item)
 
@@ -64,6 +74,7 @@ async def update_inventory_item(
         unit="sản phẩm",
         category_id=item.store_category_id,
         category_name=item.store_category.name if item.store_category else None,
+        system_category_name=item.product.category.name if item.product.category else None,
         image_url=item.product.image_url,
         stock_quantity=item.quantity,
         cost_price=item.cost_price,
@@ -138,23 +149,15 @@ async def rename_store_category(
 @router.delete("/categories/{category_id}", status_code=204)
 async def delete_store_category(
     category_id: uuid.UUID,
-    payload: StoreCategoryDeleteRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     category = await db.scalar(select(StoreCategory).where(StoreCategory.id == category_id, StoreCategory.store_id == current_user.store_id))
     if category is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy danh mục.")
-    if payload.move_to_category_id == category_id:
-        raise HTTPException(status_code=422, detail="Danh mục nhận sản phẩm phải khác danh mục bị xóa.")
     count = await db.scalar(select(func.count(StoreInventory.id)).where(StoreInventory.store_id == current_user.store_id, StoreInventory.store_category_id == category_id)) or 0
-    if count and payload.move_to_category_id is None:
-        raise HTTPException(status_code=409, detail="Hãy chọn danh mục nhận các sản phẩm trước khi xóa.")
-    if payload.move_to_category_id is not None:
-        target = await db.scalar(select(StoreCategory).where(StoreCategory.id == payload.move_to_category_id, StoreCategory.store_id == current_user.store_id))
-        if target is None:
-            raise HTTPException(status_code=404, detail="Không tìm thấy danh mục nhận sản phẩm.")
-    await db.execute(update(StoreInventory).where(StoreInventory.store_id == current_user.store_id, StoreInventory.store_category_id == category_id).values(store_category_id=payload.move_to_category_id))
+    if count:
+        raise HTTPException(status_code=409, detail="Không thể xóa danh mục đang có sản phẩm. Hãy gỡ danh mục khỏi các sản phẩm trước.")
     await db.delete(category)
     await db.commit()
 
@@ -237,6 +240,7 @@ async def get_inventory(
                 unit="sản phẩm",
                 category_id=item.store_category_id,
                 category_name=item.store_category.name if item.store_category else None,
+                system_category_name=item.product.category.name if item.product.category else None,
                 image_url=item.product.image_url,
                 stock_quantity=item.quantity,
                 cost_price=item.cost_price,

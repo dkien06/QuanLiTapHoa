@@ -31,7 +31,6 @@ interface CheckoutApiResponse {
     product_id: string;
     quantity: number;
     unit_price: number | string;
-    unit_cost: number | string;
   }>;
 }
 
