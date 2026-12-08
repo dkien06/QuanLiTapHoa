@@ -15,6 +15,8 @@ from app.models.order import PurchaseOrder, PurchaseOrderItem
 from app.models.product import Product
 from app.models.store import Store
 from app.models.user import User
+from app.repository.notification import NotificationRepository
+from app.repository.user import UserRepository
 from app.schemas.purchase_order import (
     OrderSupplierResponse,
     PurchaseOrderCreateRequest,
@@ -23,8 +25,16 @@ from app.schemas.purchase_order import (
     PurchaseOrderStatusRequest,
     SupplierCatalogLineResponse,
 )
+from app.services.notification import NotificationService
 
 router = APIRouter(prefix="/purchase-orders", tags=["Purchase Orders"])
+
+
+def _notification_service(db: AsyncSession) -> NotificationService:
+    return NotificationService(
+        notification_repo=NotificationRepository(db),
+        user_repo=UserRepository(db),
+    )
 
 STATUS_LABELS = {
     PurchaseOrderStatus.PENDING: "Cần xác nhận",
@@ -193,6 +203,16 @@ async def create_purchase_order(
             unit_price=unit_price,
         ))
     order.total_amount = total
+    await db.flush()
+
+    grocery_store = await db.get(Store, current_user.store_id)
+    await _notification_service(db).notify_purchase_order_event(
+        order=order,
+        target_status=PurchaseOrderStatus.PENDING,
+        actor=current_user,
+        grocery_store_name=grocery_store.name if grocery_store else None,
+        supplier_store_name=supplier.name,
+    )
     await db.commit()
 
     created = (await db.execute(_order_query().where(PurchaseOrder.id == order.id))).unique().scalar_one()
@@ -237,15 +257,18 @@ async def update_purchase_order_status(
     )
     order_items = item_result.scalars().all()
 
+    supplier_low_stock_targets: list[tuple[StoreInventory, str]] = []
+
     if supplier_action and target in {PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.SHIPPING}:
         for line in order_items:
             inventory = await db.scalar(
                 select(StoreInventory)
+                .options(joinedload(StoreInventory.product))
                 .where(
                     StoreInventory.store_id == order.supplier_store_id,
                     StoreInventory.product_id == line.product_id,
                 )
-                .with_for_update()
+                .with_for_update(of=StoreInventory)
             )
             if inventory is None or inventory.quantity < line.quantity:
                 product = await db.get(Product, line.product_id)
@@ -253,6 +276,11 @@ async def update_purchase_order_status(
                 raise HTTPException(status_code=409, detail=f"Tồn kho xưởng không đủ cho {name}.")
             if target == PurchaseOrderStatus.SHIPPING:
                 inventory.quantity -= line.quantity
+                if inventory.quantity <= inventory.low_stock_threshold:
+                    prod_name = inventory.custom_name or (
+                        inventory.product.original_name if inventory.product else "Sản phẩm"
+                    )
+                    supplier_low_stock_targets.append((inventory, prod_name))
 
     if store_type == StoreType.GROCERY and target == PurchaseOrderStatus.RECEIVED:
         for line in order_items:
@@ -282,6 +310,23 @@ async def update_purchase_order_status(
         order.received_at = datetime.now(timezone.utc)
     if target == PurchaseOrderStatus.CANCELLED:
         order.cancellation_reason = payload.reason.strip() if payload.reason and payload.reason.strip() else None
+
+    noti_service = _notification_service(db)
+    grocery_store = await db.get(Store, order.grocery_store_id)
+    supplier_store = await db.get(Store, order.supplier_store_id)
+    await noti_service.notify_purchase_order_event(
+        order=order,
+        target_status=target,
+        actor=current_user,
+        grocery_store_name=grocery_store.name if grocery_store else None,
+        supplier_store_name=supplier_store.name if supplier_store else None,
+    )
+    for inv, prod_name in supplier_low_stock_targets:
+        await noti_service.notify_low_stock(
+            store_id=order.supplier_store_id,
+            inventory=inv,
+            product_name=prod_name,
+        )
 
     await db.commit()
     updated = (await db.execute(_order_query().where(PurchaseOrder.id == order.id))).unique().scalar_one()

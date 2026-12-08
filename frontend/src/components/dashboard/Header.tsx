@@ -1,7 +1,8 @@
 import React from 'react';
 import type { DashboardTab } from './Sidebar';
 import type { User } from '../../types/auth';
-import { Calendar, Search, Bell } from 'lucide-react';
+import { NotificationDropdown } from '../notifications/NotificationDropdown';
+import { Calendar, Search } from 'lucide-react';
 
 interface HeaderProps {
   activeMenu: DashboardTab;
@@ -49,10 +50,7 @@ export const Header: React.FC<HeaderProps> = ({ activeMenu, user }) => {
             className="pl-9 pr-4 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition w-56"
           />
         </div>
-        <button className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition relative cursor-pointer">
-          <Bell className="w-4 h-4" />
-          <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5" />
-        </button>
+        <NotificationDropdown user={user} />
       </div>
     </header>
   );

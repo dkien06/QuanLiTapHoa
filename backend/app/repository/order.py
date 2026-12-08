@@ -5,7 +5,6 @@ from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.inventory import StoreInventory
 from app.models.order import SalesOrder, SalesOrderItem
-from app.models.notification import Notification
 from datetime import datetime
 
 class OrderRepository:
@@ -32,9 +31,6 @@ class OrderRepository:
 
     def add_order_items(self, items: List[SalesOrderItem]):
         self.db.add_all(items)
-
-    def add_notifications(self, notis: List[Notification]):
-        self.db.add_all(notis)
 
     async def get_orders_by_store(
         self,

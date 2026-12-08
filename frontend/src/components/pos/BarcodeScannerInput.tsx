@@ -1,29 +1,34 @@
-import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
+import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef, useCallback } from 'react';
 import type { Product } from '../../types/pos';
 import { posService, playScannerBeep } from '../../services/posService';
 import { MOCK_MODE } from '../../mock/mockConfig';
-import { Barcode, Search, AlertCircle, Sparkles, CheckCircle2 } from 'lucide-react';
+import { CameraBarcodeModal, type CameraScanOutcome } from './CameraBarcodeModal';
+import { Barcode, Search, AlertCircle, Sparkles, CheckCircle2, Camera } from 'lucide-react';
 
 export interface BarcodeScannerInputRef {
   focusInput: () => void;
+  toggleCamera: () => void;
+  closeCamera: () => void;
 }
 
 interface BarcodeScannerInputProps {
   onAddProduct: (product: Product) => void;
+  suspendCamera?: boolean;
 }
 
 export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeScannerInputProps>(
-  ({ onAddProduct }, ref) => {
+  ({ onAddProduct, suspendCamera = false }, ref) => {
     const inputRef = useRef<HTMLInputElement>(null);
     const [inputValue, setInputValue] = useState('');
     const [searchResults, setSearchResults] = useState<Product[]>([]);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const [isCameraOpen, setIsCameraOpen] = useState(false);
     const [feedbackMessage, setFeedbackMessage] = useState<{
       type: 'success' | 'warning' | 'error';
       text: string;
     } | null>(null);
 
-    // Cho phép cha gọi hàm focusInput từ bên ngoài (hoặc phím tắt F2)
+    // Cho phép cha gọi focusInput (F2) hoặc bật/tắt camera (F4)
     useImperativeHandle(ref, () => ({
       focusInput: () => {
         if (inputRef.current) {
@@ -31,7 +36,14 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
           inputRef.current.select();
         }
       },
-    }));
+      toggleCamera: () => {
+        if (suspendCamera) return;
+        setIsCameraOpen((prev) => !prev);
+      },
+      closeCamera: () => {
+        setIsCameraOpen(false);
+      },
+    }), [suspendCamera]);
 
     // Tự động focus ô quét khi mới mở component
     useEffect(() => {
@@ -77,33 +89,92 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
       }
     };
 
-    const handleSelectProduct = (product: Product) => {
-      if (product.stockQuantity <= 0) {
+    const handleSelectProduct = useCallback(
+      (product: Product, options?: { skipFocus?: boolean }) => {
+        if (product.stockQuantity <= 0) {
+          setFeedbackMessage({
+            type: 'error',
+            text: `"${product.name}" hiện đã hết hàng trong kho!`,
+          });
+          return false;
+        }
+
+        playScannerBeep();
+        onAddProduct(product);
+
         setFeedbackMessage({
-          type: 'error',
-          text: `"${product.name}" hiện đã hết hàng trong kho!`,
+          type: 'success',
+          text: `Đã thêm "${product.name}" vào giỏ hàng.`,
         });
-        return;
-      }
 
-      playScannerBeep();
-      onAddProduct(product);
+        setInputValue('');
+        setSearchResults([]);
+        setIsDropdownOpen(false);
+        if (!options?.skipFocus) {
+          inputRef.current?.focus();
+        }
 
-      setFeedbackMessage({
-        type: 'success',
-        text: `Đã thêm "${product.name}" vào giỏ hàng.`,
-      });
+        // Tự tắt thông báo sau 2.5s
+        setTimeout(() => {
+          setFeedbackMessage((prev) => (prev?.type === 'success' ? null : prev));
+        }, 2500);
+        return true;
+      },
+      [onAddProduct]
+    );
 
-      setInputValue('');
-      setSearchResults([]);
-      setIsDropdownOpen(false);
-      inputRef.current?.focus();
+    const handleCameraBarcodeScanned = useCallback(
+      async (barcode: string): Promise<CameraScanOutcome> => {
+        try {
+          const product = await posService.findProductByBarcode(barcode);
+          if (!product) {
+            const message = `Không tìm thấy sản phẩm với mã "${barcode}" trong kho.`;
+            setFeedbackMessage({ type: 'error', text: message });
+            return {
+              status: 'error',
+              barcode,
+              message,
+            };
+          }
 
-      // Tự tắt thông báo sau 2.5s
-      setTimeout(() => {
-        setFeedbackMessage((prev) => (prev?.type === 'success' ? null : prev));
-      }, 2500);
-    };
+          if (product.stockQuantity <= 0) {
+            const message = `"${product.name}" hiện đã hết hàng trong kho!`;
+            setFeedbackMessage({ type: 'error', text: message });
+            return {
+              status: 'error',
+              barcode,
+              product,
+              message,
+            };
+          }
+
+          handleSelectProduct(product, { skipFocus: true });
+          return {
+            status: 'success',
+            barcode,
+            product,
+            message: 'Đã thêm vào giỏ hàng',
+          };
+        } catch (error: unknown) {
+          const message =
+            error instanceof Error ? error.message : 'Không thể tra cứu sản phẩm trong kho.';
+          setFeedbackMessage({ type: 'error', text: message });
+          return {
+            status: 'error',
+            barcode,
+            message,
+          };
+        }
+      },
+      [handleSelectProduct]
+    );
+
+    const handleCloseCamera = useCallback(() => {
+      setIsCameraOpen(false);
+      window.setTimeout(() => {
+        inputRef.current?.focus();
+      }, 0);
+    }, []);
 
     const addMatchingProduct = async () => {
       const query = inputValue.trim();
@@ -186,9 +257,24 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
               }
             }}
             placeholder="Quét mã vạch barcode hoặc gõ tên sản phẩm... (F2)"
-            className="w-full pl-10 pr-24 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-inner"
+            className="w-full pl-10 pr-36 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all shadow-inner"
           />
-          <div className="absolute inset-y-0 right-0 pr-1.5 flex items-center">
+          <div className="absolute inset-y-0 right-0 pr-1.5 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (!suspendCamera) {
+                  setIsCameraOpen(true);
+                }
+              }}
+              disabled={suspendCamera}
+              className="px-2.5 py-1.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-300 hover:border-blue-300 text-xs font-semibold rounded-md transition cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Quét mã vạch bằng Camera (F4)"
+              aria-label="Mở camera quét mã vạch"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Camera</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -288,6 +374,14 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
             ))}
           </div>
         </div>}
+
+        {isCameraOpen && !suspendCamera && (
+          <CameraBarcodeModal
+            isOpen
+            onClose={handleCloseCamera}
+            onBarcodeScanned={handleCameraBarcodeScanned}
+          />
+        )}
       </div>
     );
   }

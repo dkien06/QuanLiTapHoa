@@ -12,6 +12,8 @@ from app.models.inventory import StoreInventory
 from app.models.product import Product
 from app.models.store import Store, StoreCategory
 from app.models.user import User
+from app.repository.notification import NotificationRepository
+from app.repository.user import UserRepository
 from app.schemas.supplier_inventory import (
     SupplierInventoryItem,
     SupplierInventoryResponse,
@@ -20,6 +22,7 @@ from app.schemas.supplier_inventory import (
     SupplierStockUpdateRequest,
     SupplierStockAdjustmentRequest,
 )
+from app.services.notification import NotificationService
 
 router = APIRouter(prefix="/supplier/inventory", tags=["Supplier Inventory"])
 async def _require_supplier(user: User, db: AsyncSession) -> None:
@@ -139,6 +142,16 @@ async def update_supplier_stock(
         inventory.cost_price = payload.production_cost
     if payload.min_stock_alert is not None:
         inventory.low_stock_threshold = payload.min_stock_alert
+    if inventory.quantity <= inventory.low_stock_threshold:
+        notification_service = NotificationService(
+            notification_repo=NotificationRepository(db),
+            user_repo=UserRepository(db),
+        )
+        await notification_service.notify_low_stock(
+            store_id=current_user.store_id,
+            inventory=inventory,
+            product_name=inventory.custom_name or inventory.product.original_name,
+        )
     await db.commit()
     await db.refresh(inventory)
     result = await db.execute(_query().where(StoreInventory.id == inventory.id))
@@ -165,6 +178,16 @@ async def adjust_supplier_stock(
     if next_quantity < 0:
         raise HTTPException(status_code=422, detail="Tồn kho sau điều chỉnh không được âm.")
     inventory.quantity = next_quantity
+    if inventory.quantity <= inventory.low_stock_threshold:
+        notification_service = NotificationService(
+            notification_repo=NotificationRepository(db),
+            user_repo=UserRepository(db),
+        )
+        await notification_service.notify_low_stock(
+            store_id=current_user.store_id,
+            inventory=inventory,
+            product_name=inventory.custom_name or inventory.product.original_name,
+        )
     await db.commit()
     await db.refresh(inventory)
     result = await db.execute(_query().where(StoreInventory.id == inventory.id))

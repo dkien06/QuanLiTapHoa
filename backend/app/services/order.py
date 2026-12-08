@@ -1,14 +1,14 @@
 from decimal import Decimal
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from fastapi import HTTPException, status
 import math
 import uuid
 from datetime import datetime
-from app.models.enums import NotificationType
+from app.models.inventory import StoreInventory
 from app.models.order import SalesOrder, SalesOrderItem
-from app.models.notification import Notification
 from app.models.user import User
 from app.repository.order import OrderRepository
+from app.services.notification import NotificationService
 from app.schemas.order import (
     CheckoutRequest,
     OrderResponse,
@@ -19,8 +19,13 @@ from app.schemas.order import (
 )
 
 class OrderService:
-    def __init__(self, order_repo: OrderRepository):
+    def __init__(
+        self,
+        order_repo: OrderRepository,
+        notification_service: NotificationService,
+    ):
         self.order_repo = order_repo
+        self.notification_service = notification_service
 
     async def checkout(
         self, current_user: User, data: CheckoutRequest
@@ -28,7 +33,7 @@ class OrderService:
         store_id = current_user.store_id
         subtotal_amount = Decimal("0.00")
         order_items: List[SalesOrderItem] = []
-        low_stock_notis: List[Notification]= []
+        low_stock_targets: List[Tuple[StoreInventory, str]] = []
 
         sales_order = SalesOrder(
             store_id = store_id,
@@ -72,15 +77,8 @@ class OrderService:
 
             inventory.quantity -= item.quantity
 
-            if (inventory.quantity <= inventory.low_stock_threshold):
-                noti = Notification(
-                    user_id = current_user.id,
-                    type=NotificationType.LOW_STOCK,
-                    title="Cảnh báo sắp hết hàng",
-                    content=f"Sản phẩm '{product_name}' chỉ còn {inventory.quantity} món trong kho (Ngưỡng báo: {inventory.low_stock_threshold}).",
-                    store_inventory_id=inventory.id,
-                )
-                low_stock_notis.append(noti)
+            if inventory.quantity <= inventory.low_stock_threshold:
+                low_stock_targets.append((inventory, product_name))
 
         if data.discount_amount > subtotal_amount:
             raise HTTPException(
@@ -92,8 +90,12 @@ class OrderService:
         sales_order.total_amount = subtotal_amount - data.discount_amount
         self.order_repo.add_order_items(order_items)
 
-        if low_stock_notis:
-            self.order_repo.add_notifications(low_stock_notis)
+        for inv, prod_name in low_stock_targets:
+            await self.notification_service.notify_low_stock(
+                store_id=store_id,
+                inventory=inv,
+                product_name=prod_name,
+            )
 
         await self.order_repo.db.commit()
         await self.order_repo.db.refresh(sales_order)
