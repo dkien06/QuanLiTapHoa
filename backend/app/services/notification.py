@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import uuid
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Sequence
 
@@ -112,21 +113,21 @@ class NotificationService:
 
         return recipient_ids
 
-    def _pending_low_stock_user_ids_in_session(
+    def _pending_low_stock_in_session(
         self, store_inventory_id: uuid.UUID
-    ) -> set[uuid.UUID]:
+    ) -> list[Notification]:
         session = getattr(self.notification_repo, "db", None)
         pending_new = getattr(session, "new", None)
         if not pending_new:
-            return set()
-        return {
-            obj.user_id
+            return []
+        return [
+            obj
             for obj in pending_new
             if isinstance(obj, Notification)
             and obj.type == NotificationType.LOW_STOCK
             and obj.store_inventory_id == store_inventory_id
             and not obj.is_read
-        }
+        ]
 
     async def notify_low_stock(
         self,
@@ -141,17 +142,6 @@ class NotificationService:
         if not recipient_ids:
             return []
 
-        existing_unread = await self.notification_repo.get_unread_low_stock_user_ids(
-            store_inventory_id=inventory.id,
-            user_ids=recipient_ids,
-        )
-        in_session_unread = self._pending_low_stock_user_ids_in_session(inventory.id)
-        already_notified = existing_unread | in_session_unread
-
-        target_ids = [uid for uid in recipient_ids if uid not in already_notified]
-        if not target_ids:
-            return []
-
         if inventory.quantity <= 0:
             title = "Cảnh báo hết hàng"
             content = (
@@ -164,6 +154,25 @@ class NotificationService:
                 f"Sản phẩm '{product_name}' chỉ còn {inventory.quantity} món trong kho "
                 f"(Ngưỡng cảnh báo: {inventory.low_stock_threshold})."
             )
+
+        now = datetime.now(timezone.utc)
+        existing_db_notis = await self.notification_repo.get_unread_low_stock_by_inventory(
+            store_inventory_id=inventory.id,
+            user_ids=recipient_ids,
+        )
+        in_session_notis = self._pending_low_stock_in_session(inventory.id)
+
+        # Cập nhật nội dung & thời gian cho cảnh báo chưa đọc đang có (giữ nguyên 1 thông báo, không spam trùng)
+        already_notified: set[uuid.UUID] = set()
+        for existing in [*existing_db_notis, *in_session_notis]:
+            existing.title = title[:150]
+            existing.content = content
+            existing.created_at = now
+            already_notified.add(existing.user_id)
+
+        target_ids = [uid for uid in recipient_ids if uid not in already_notified]
+        if not target_ids:
+            return []
 
         notifications = [
             Notification(

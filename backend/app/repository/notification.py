@@ -81,6 +81,22 @@ class NotificationRepository:
         result = await self.db.execute(stmt)
         return int(result.rowcount or 0)
 
+    async def get_unread_low_stock_by_inventory(
+        self,
+        store_inventory_id: uuid.UUID,
+        user_ids: Sequence[uuid.UUID],
+    ) -> list[Notification]:
+        if not user_ids:
+            return []
+        stmt = select(Notification).where(
+            Notification.type == NotificationType.LOW_STOCK,
+            Notification.store_inventory_id == store_inventory_id,
+            Notification.is_read.is_(False),
+            Notification.user_id.in_(list(user_ids)),
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
     async def get_unread_low_stock_user_ids(
         self,
         store_inventory_id: uuid.UUID,
