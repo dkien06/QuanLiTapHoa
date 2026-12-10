@@ -14,6 +14,9 @@ from app.models.manual_purchase import ManualPurchaseReceipt
 from app.models.product import Product
 from app.models.store import Store
 from app.repository.inventory import InventoryRepository
+from app.repository.notification import NotificationRepository
+from app.repository.user import UserRepository
+from app.services.notification import NotificationService
 from app.schemas.inventory import (
     InventoryListItem,
     InventoryListResponse,
@@ -201,6 +204,16 @@ async def update_inventory_item(
     if "category_id" in payload.model_fields_set:
         item.store_category_id = payload.category_id
         item.store_category = category
+    if item.quantity <= item.low_stock_threshold:
+        notification_service = NotificationService(
+            notification_repo=NotificationRepository(db),
+            user_repo=UserRepository(db),
+        )
+        await notification_service.notify_low_stock(
+            store_id=current_user.store_id,
+            inventory=item,
+            product_name=item.custom_name or item.product.original_name,
+        )
     await db.commit()
     await db.refresh(item)
 

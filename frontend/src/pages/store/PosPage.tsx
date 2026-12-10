@@ -195,6 +195,7 @@ export const PosPage: React.FC = () => {
   // Mở Checkout Modal khi ấn nút thanh toán hoặc F9
   const handleOpenCheckout = useCallback(() => {
     if (cartItems.length === 0 || summary.finalTotal <= 0) return;
+    scannerRef.current?.closeCamera();
     setCheckoutError(null);
     setIsCheckoutOpen(true);
   }, [cartItems.length, summary.finalTotal]);
@@ -257,7 +258,7 @@ export const PosPage: React.FC = () => {
     scannerRef.current?.focusInput();
   }, [handleClearCart]);
 
-  // Đăng ký Phím tắt toàn trang (F2: focus scanner, F9: mở checkout modal)
+  // Đăng ký Phím tắt toàn trang (F2: focus scanner, F4: bật/tắt camera, F9: mở checkout modal)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       // Khi modal đang mở, để modal tự xử lý phím tắt của nó
@@ -266,6 +267,9 @@ export const PosPage: React.FC = () => {
       if (e.key === 'F2') {
         e.preventDefault();
         scannerRef.current?.focusInput();
+      } else if (e.key === 'F4') {
+        e.preventDefault();
+        scannerRef.current?.toggleCamera();
       } else if (e.key === 'F9') {
         e.preventDefault();
         handleOpenCheckout();
@@ -364,6 +368,7 @@ export const PosPage: React.FC = () => {
           <BarcodeScannerInput
             ref={scannerRef}
             onAddProduct={handleAddProduct}
+            suspendCamera={isCheckoutOpen || isReceiptPreviewOpen}
           />
 
           {/* Bảng tổng kết thanh toán CartSummary */}

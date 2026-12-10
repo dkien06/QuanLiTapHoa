@@ -6,7 +6,10 @@ from typing import Optional
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
+from app.repository.notification import NotificationRepository
 from app.repository.order import OrderRepository
+from app.repository.user import UserRepository
+from app.services.notification import NotificationService
 from app.services.order import OrderService
 from app.schemas.order import CheckoutRequest, OrderResponse, OrderHistoryListResponse, OrderHistoryItemResponse
 
@@ -14,7 +17,11 @@ router = APIRouter(prefix="/orders", tags=["Orders & POS Checkout"])
 
 async def get_order_service(db: AsyncSession = Depends(get_db)) -> OrderService:
     order_repo = OrderRepository(db)
-    return OrderService(order_repo)
+    notification_service = NotificationService(
+        notification_repo=NotificationRepository(db),
+        user_repo=UserRepository(db),
+    )
+    return OrderService(order_repo, notification_service)
 
 @router.post("/checkout", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
 async def checkout_order(
