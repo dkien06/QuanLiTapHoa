@@ -8,6 +8,8 @@
 
 ## 1. KẾT QUẢ RÀ SOÁT HIỆN TRẠNG DỰ ÁN
 
+> **Tiến độ triển khai:** Frontend `/statistic` đã được nối với API hiện có và API mới. Backend hiện trả tổng tiền nhập B2B đã nhận + nhập thủ công, chênh lệch bán - nhập, so sánh doanh thu kỳ trước và chuỗi doanh thu theo thời gian. Nhập thủ công được lưu thành từng phiếu riêng. Chưa xác minh runtime.
+
 ### 1.1. Những phần đã có sẵn
 - **Backend (`backend/app/routers/analytics.py`, `services/analytics.py`, `repository/analytics.py`):**
   - Đã có 4 API hoạt động với dữ liệu thật từ PostgreSQL, hỗ trợ `time_range` (`today`, `week`, `month`, `all`) và `start_date`/`end_date`:
@@ -20,20 +22,9 @@
 - **Frontend (`frontend/src/pages/store/StoreDashboardPage.tsx`):**
   - Đã nối 4 API analytics trên vào `StatsCards.tsx`, `TopSellingProducts.tsx`, `CategoryDistribution.tsx` với bộ lọc `Hôm nay / Tuần này / Tháng này`.
 
-### 1.2. Những khoảng trống cần hoàn thiện để thành trang Statistic đầy đủ
-1. **Chưa có biểu đồ chuỗi thời gian (Time-Series Chart):**
-   - Trong `docs/TASK.md` (Task FE-09) có yêu cầu biểu đồ doanh thu theo khung giờ/ngày/tuần, nhưng Backend chưa có API trả dữ liệu theo từng mốc thời gian và Frontend chưa có `RevenueBarChart.tsx`.
-2. **Chỉ số tài chính còn thiếu chiều sâu:**
-   - `FinancialSummaryResponse` mới chỉ có `total_revenue`, chưa có:
-     - Tổng giảm giá (`total_discount`) và giá trị trung bình mỗi đơn (`average_order_value`).
-     - Lợi nhuận gộp ước tính (tính từ giá bán snapshot trừ giá vốn hiện hành trong `store_inventories.cost_price`) và tổng chi phí nhập hàng (`purchase_orders` đã `RECEIVED` trong kỳ).
-     - So sánh tăng trưởng (%) với kỳ trước (ví dụ hôm nay so với hôm qua, tháng này so với tháng trước).
-3. **Các phần UI placeholder trên Dashboard Store:**
-   - Nút **"Xuất Báo Cáo Doanh Thu"** trong `frontend/src/components/dashboard/QuickActions.tsx` (dòng 43-54) hiện chỉ là `<div>` tĩnh chưa có sự kiện click.
-   - Nút **"Xem tất cả"** trong `frontend/src/components/dashboard/TopSellingProducts.tsx` (dòng 34-36) hiện là `<span>` tĩnh chưa mở danh sách đầy đủ.
-   - Chưa có bộ lọc **Toàn thời gian** và **Chọn khoảng ngày tùy chỉnh (`Từ ngày` – `Đến ngày`)** trên giao diện.
-   - Chưa có màn hình **Lịch sử hóa đơn bán lẻ & In lại hóa đơn** (Task FE-08) dù Backend `pos.py` đã viết xong API.
-   - Chưa phân biệt giữa trang Tổng quan nhanh (`/dashboard`) và trang Báo cáo Thống kê chuyên sâu (`/statistic` hoặc `/reports`) — hoặc chưa gắn đầy đủ vào `Sidebar.tsx`.
+### 1.2. Các bước cần làm trước khi chạy thực tế
+1. Áp dụng `migration_04_manual_purchase_receipts.sql` lên PostgreSQL.
+2. Khởi động Backend/Frontend để kiểm tra API, response và in hóa đơn trên trình duyệt.
 
 ---
 
@@ -42,10 +33,10 @@
 ```text
 [/statistic (hoặc Tab Báo cáo Thống kê trên Sidebar GROCERY OWNER)]
   │
-  ├── Bộ lọc kỳ báo cáo: [Hôm nay] [Tuần này] [Tháng này] [Tất cả] [Từ ngày - Đến ngày] + [Xuất CSV/Excel]
+  ├── Bộ lọc kỳ báo cáo: [Hôm nay] [Tuần này] [Tháng này] [Tất cả] [Từ ngày - Đến ngày] + [Xuất CSV]
   │
   ├── Hàng 1 — KPI Tổng hợp:
-  │     Doanh thu thuần (+ % so kỳ trước) | Lợi nhuận gộp ước tính | Tổng đơn & Giá trị TB/đơn | Chi phí nhập hàng (PO) & Tồn kho
+  │     Doanh thu thuần (+ % so kỳ trước) | Chênh lệch bán hàng - nhập hàng | Tổng đơn & Giá trị TB/đơn | Chi phí nhập hàng & Tồn kho
   │
   ├── Hàng 2 — Biểu đồ & Cơ cấu:
   │     [Biểu đồ cột/đường Doanh thu & Số đơn theo giờ/ngày] (2/3)  |  [Phân bổ Ngành hàng] (1/3)
@@ -75,8 +66,8 @@
      - `total_revenue`: Tổng doanh thu thuần (`SUM(sales_orders.total_amount)`).
      - `total_discount`: Tổng tiền giảm giá (`SUM(sales_orders.discount_amount)`).
      - `average_order_value`: Giá trị trung bình/đơn.
-     - `estimated_gross_profit`: Lợi nhuận gộp ước tính `SUM((sales_order_items.unit_price - COALESCE(store_inventories.cost_price, 0)) * sales_order_items.quantity)`. *(Ghi chú rõ trên UI là ước tính theo giá vốn hiện tại vì `sales_order_items` không lưu `unit_cost` snapshot theo migration 03).*
-     - `total_purchase_cost`: Tổng tiền nhập hàng đã hoàn tất (`purchase_orders` có `status = 'RECEIVED'` trong kỳ).
+     - `total_purchase_cost`: Tổng tiền của các lần nhập hàng hoàn tất trong kỳ (`purchase_orders` có `status = 'RECEIVED'` và các giao dịch nhập thủ công nếu có). Mỗi lần nhập phải được lưu thành giao dịch riêng, không chỉ cập nhật đè giá vốn/tồn kho hiện tại.
+     - `estimated_period_profit`: `SUM(sales_orders.total_amount) - total_purchase_cost`, trong đó `total_amount` là tiền bán sau giảm giá. Chỉ số này trừ tổng tiền nhập trong cùng kỳ, không phải lợi nhuận kế toán theo hàng đã bán; cần hiển thị là chênh lệch bán hàng và nhập hàng để tránh nhầm lẫn khi hàng nhập vẫn còn tồn.
      - `previous_period_revenue` & `revenue_growth_percent`: So sánh với kỳ liền trước (khi lọc `today` / `week` / `month` hoặc khoảng `start_date..end_date`).
   2. **Endpoint mới `GET /api/v1/analytics/revenue-series`:**
      - Query: `time_range`, `start_date`, `end_date`, `granularity` (`hour` | `day` | `month`, tự động chọn `hour` nếu `today` hoặc khoảng lọc <= 2 ngày, `day` nếu <= 60 ngày, `month` nếu dài hơn).
@@ -121,7 +112,7 @@
 ## 4. KẾ HOẠCH KIỂM THỬ (TESTING & VERIFICATION)
 
 1. **Backend (`backend/tests/test_analytics_statistic.py`):**
-   - Kiểm tra tính đúng `total_revenue`, `total_discount`, `average_order_value`, `estimated_gross_profit` và `total_purchase_cost`; doanh thu tổng hợp không tách theo phương thức thanh toán.
+   - Kiểm tra tính đúng `total_revenue`, `total_discount`, `average_order_value`, `total_purchase_cost` và `estimated_period_profit = total_revenue - total_purchase_cost`; xác nhận nhiều lần nhập trong kỳ đều được cộng đủ dù giá vốn hiện tại đã thay đổi. Doanh thu tổng hợp không tách theo phương thức thanh toán.
    - Kiểm tra `revenue-series` theo múi giờ `Asia/Ho_Chi_Minh` và lấp đầy các ngày/giờ trống có giá trị `0`.
    - Kiểm tra endpoint export CSV trả đúng header `Content-Disposition` và không lỗi ký tự tiếng Việt.
    - Đảm bảo `STAFF` và `SUPPLIER` bị chặn `403` khi gọi các API thống kê cửa hàng.

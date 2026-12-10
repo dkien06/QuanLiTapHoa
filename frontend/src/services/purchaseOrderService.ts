@@ -38,6 +38,22 @@ interface OrderSupplierApiResponse {
   catalog: Array<{ product_id: string; barcode: string; name: string; unit: string; wholesale_price: number | string; min_order_quantity: number; category_name?: string | null; image_url?: string | null; available_quantity: number }>;
 }
 
+interface ManualImportApiResponse {
+  id: string;
+  order_code: string;
+  supplier_name: string;
+  product_id: string;
+  barcode: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number | string;
+  subtotal: number | string;
+  total_amount: number | string;
+  note?: string | null;
+  created_at: string;
+  received_at: string;
+}
+
 const mapApiOrder = (order: PurchaseOrderApiResponse): PurchaseOrderRecord => ({
   id: order.id,
   orderCode: order.order_code,
@@ -380,6 +396,38 @@ export const purchaseOrderService = {
   async createManualImportOrder(
     payload: ManualImportPayload
   ): Promise<PurchaseOrderRecord> {
+    if (!MOCK_MODE) {
+      const { data } = await api.post<ManualImportApiResponse>('/inventory/manual-imports', {
+        supplier_name: payload.supplierName,
+        product_name: payload.productName,
+        barcode: payload.barcode,
+        quantity: payload.quantity,
+        cost_price: payload.costPrice,
+        selling_price: payload.suggestedSellingPrice || undefined,
+        note: payload.note,
+      });
+      return {
+        id: data.id,
+        orderCode: data.order_code,
+        type: 'MANUAL',
+        status: 'RECEIVED',
+        statusLabel: 'Đã nhập kho',
+        supplierName: data.supplier_name,
+        items: [{
+          productId: data.product_id,
+          barcode: data.barcode,
+          name: data.product_name,
+          unit: payload.unit || 'sản phẩm',
+          quantity: data.quantity,
+          unitPrice: Number(data.unit_price),
+          subtotal: Number(data.subtotal),
+        }],
+        totalAmount: Number(data.total_amount),
+        note: data.note || undefined,
+        createdAt: data.created_at,
+        receivedAt: data.received_at,
+      };
+    }
     requireMockMode('Tạo phiếu nhập mẫu');
     await new Promise((resolve) => setTimeout(resolve, 300));
 

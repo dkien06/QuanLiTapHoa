@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import Optional, List
-from fastapi import APIRouter, Depends, Query, status
+from typing import Optional, List, Literal
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -13,6 +13,7 @@ from app.schemas.analytics import (
     OperationsSummaryResponse,
     TopSellingProductItem,
     CategoryDistributionResponse,
+    RevenueSeriesResponse,
 )
 
 router = APIRouter(prefix="/analytics", tags=["Analytics & Dashboard"])
@@ -59,6 +60,32 @@ async def get_financial_summary(
         start_date=start_date,
         end_date=end_date,
     )
+
+
+@router.get(
+    "/revenue-series",
+    response_model=RevenueSeriesResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Doanh thu và số đơn theo giờ, ngày hoặc tháng",
+)
+async def get_revenue_series(
+    time_range: Optional[str] = Query(default=None, description="today | week | month | all"),
+    start_date: Optional[datetime] = Query(default=None),
+    end_date: Optional[datetime] = Query(default=None),
+    granularity: Literal["auto", "hour", "day", "month"] = Query(default="auto"),
+    current_user: User = Depends(get_current_user),
+    service: AnalyticsService = Depends(get_analytics_service),
+):
+    try:
+        return await service.get_revenue_series(
+            store_id=current_user.store_id,
+            time_range=time_range,
+            start_date=start_date,
+            end_date=end_date,
+            granularity=granularity,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 # =====================================================================

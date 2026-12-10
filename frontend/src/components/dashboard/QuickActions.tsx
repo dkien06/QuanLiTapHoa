@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingCart, Boxes, FileSpreadsheet, PlusCircle, ArrowUpRight } from 'lucide-react';
-export const QuickActions: React.FC = () => {
+export const QuickActions: React.FC<{ canExportReport?: boolean }> = ({ canExportReport = true }) => {
   const navigate = useNavigate();
 
   return (
@@ -40,18 +40,22 @@ export const QuickActions: React.FC = () => {
         <PlusCircle className="w-5 h-5 text-slate-400" />
       </button>
 
-      <div className="p-4 bg-white border border-slate-200 text-slate-800 rounded-2xl shadow-xs flex items-center justify-between">
+      {canExportReport && <button
+        type="button"
+        onClick={() => navigate('/statistic')}
+        className="p-4 bg-white border border-slate-200 text-slate-800 rounded-2xl shadow-xs hover:border-blue-300 hover:bg-slate-50 transition flex items-center justify-between text-left"
+      >
         <div className="flex items-center space-x-3 text-left">
           <div className="p-2 bg-slate-100 rounded-xl text-slate-700">
             <FileSpreadsheet className="w-5 h-5" />
           </div>
           <div>
             <p className="font-bold text-xs">Xuất Báo Cáo Doanh Thu</p>
-            <p className="text-[11px] text-slate-500">Định dạng file Excel / PDF</p>
+            <p className="text-[11px] text-slate-500">Xem báo cáo và tải file CSV</p>
           </div>
         </div>
         <ArrowUpRight className="w-5 h-5 text-slate-400" />
-      </div>
+      </button>}
     </div>
   );
 };

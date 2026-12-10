@@ -64,7 +64,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     const user = authService.getStoredUser();
     if (user?.storeType !== 'GROCERY') return <Navigate to="/dashboard" replace />;
   }
-  if (!MOCK_MODE && !location.pathname.startsWith('/supplier/') && location.pathname !== '/dashboard' && location.pathname !== '/pos' && location.pathname !== '/inventory' && location.pathname !== '/store/orders') {
+  if (!MOCK_MODE && !location.pathname.startsWith('/supplier/') && location.pathname !== '/dashboard' && location.pathname !== '/statistic' && location.pathname !== '/pos' && location.pathname !== '/inventory' && location.pathname !== '/store/orders') {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <section className="max-w-lg rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">

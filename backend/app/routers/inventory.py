@@ -1,4 +1,6 @@
 import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
@@ -7,6 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
+from app.models.enums import StoreType
+from app.models.manual_purchase import ManualPurchaseReceipt
+from app.models.product import Product
+from app.models.store import Store
 from app.repository.inventory import InventoryRepository
 from app.schemas.inventory import (
     InventoryListItem,
@@ -15,6 +21,9 @@ from app.schemas.inventory import (
     InventorySuggestionItem,
     InventorySuggestionResponse,
     InventoryUpdateRequest,
+    ManualImportRequest,
+    ManualImportResponse,
+    ManualImportHistoryResponse,
 )
 from app.repository.inventory import normalize_search_text
 from app.models.store import StoreCategory
@@ -25,6 +34,134 @@ from app.schemas.inventory import (
 )
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
+
+
+@router.get("/manual-imports", response_model=ManualImportHistoryResponse)
+async def list_manual_imports(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+    start_date: datetime | None = Query(default=None),
+    end_date: datetime | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ManualImportHistoryResponse:
+    base = select(ManualPurchaseReceipt).where(ManualPurchaseReceipt.store_id == current_user.store_id)
+    if start_date is not None:
+        base = base.where(ManualPurchaseReceipt.received_at >= start_date)
+    if end_date is not None:
+        base = base.where(ManualPurchaseReceipt.received_at <= end_date)
+    total = await db.scalar(select(func.count()).select_from(base.subquery())) or 0
+    receipts = (await db.scalars(
+        base.order_by(ManualPurchaseReceipt.received_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    )).all()
+
+    items = []
+    for receipt in receipts:
+        product = await db.get(Product, receipt.product_id)
+        inventory = await db.scalar(select(StoreInventory).where(
+            StoreInventory.store_id == current_user.store_id,
+            StoreInventory.product_id == receipt.product_id,
+        ))
+        name = (inventory.custom_name if inventory else None) or (product.original_name if product else "Sản phẩm")
+        items.append(ManualImportResponse(
+            id=receipt.id,
+            order_code=f"MANUAL-{receipt.id.hex[:12].upper()}",
+            supplier_name=receipt.supplier_name,
+            product_id=receipt.product_id,
+            barcode=product.barcode if product else "",
+            product_name=name,
+            quantity=receipt.quantity,
+            unit_price=receipt.unit_cost,
+            subtotal=receipt.total_amount,
+            total_amount=receipt.total_amount,
+            note=receipt.note,
+            created_at=receipt.received_at,
+            received_at=receipt.received_at,
+        ))
+    return ManualImportHistoryResponse(
+        items=items, total=total, page=page, page_size=page_size,
+        total_pages=max(1, (total + page_size - 1) // page_size),
+    )
+
+
+@router.post("/manual-imports", response_model=ManualImportResponse, status_code=201)
+async def create_manual_import(
+    payload: ManualImportRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ManualImportResponse:
+    store_type = await db.scalar(select(Store.store_type).where(Store.id == current_user.store_id))
+    if store_type != StoreType.GROCERY:
+        raise HTTPException(status_code=403, detail="Chỉ cửa hàng tạp hóa được ghi nhận nhập kho thủ công.")
+
+    supplier_name = payload.supplier_name.strip()
+    product_name = payload.product_name.strip()
+    barcode = payload.barcode.strip()
+    if not supplier_name or not product_name or not barcode:
+        raise HTTPException(status_code=422, detail="Nhà cung cấp, tên sản phẩm và barcode không được để trống.")
+
+    product = await db.scalar(select(Product).where(Product.barcode == barcode).with_for_update())
+    if product is None:
+        product = Product(barcode=barcode, original_name=product_name)
+        db.add(product)
+        await db.flush()
+
+    inventory = await db.scalar(
+        select(StoreInventory)
+        .where(StoreInventory.store_id == current_user.store_id, StoreInventory.product_id == product.id)
+        .with_for_update()
+    )
+    unit_cost = payload.cost_price
+    total_amount = (unit_cost * payload.quantity).quantize(Decimal("0.01"))
+    if inventory is None:
+        inventory = StoreInventory(
+            store_id=current_user.store_id,
+            product_id=product.id,
+            custom_name=product_name if product_name != product.original_name else None,
+            quantity=payload.quantity,
+            cost_price=unit_cost,
+            selling_price=payload.selling_price if payload.selling_price is not None else unit_cost,
+            low_stock_threshold=30,
+        )
+        db.add(inventory)
+    else:
+        inventory.quantity += payload.quantity
+        inventory.cost_price = unit_cost
+        inventory.custom_name = product_name if product_name != product.original_name else None
+        if payload.selling_price is not None:
+            inventory.selling_price = payload.selling_price
+
+    receipt = ManualPurchaseReceipt(
+        store_id=current_user.store_id,
+        product_id=product.id,
+        supplier_name=supplier_name,
+        quantity=payload.quantity,
+        unit_cost=unit_cost,
+        total_amount=total_amount,
+        recorded_by=current_user.id,
+        received_at=datetime.now(timezone.utc),
+        note=payload.note.strip() if payload.note else None,
+    )
+    db.add(receipt)
+    await db.commit()
+    await db.refresh(receipt)
+
+    return ManualImportResponse(
+        id=receipt.id,
+        order_code=f"MANUAL-{receipt.id.hex[:12].upper()}",
+        supplier_name=receipt.supplier_name,
+        product_id=product.id,
+        barcode=product.barcode,
+        product_name=inventory.custom_name or product.original_name,
+        quantity=receipt.quantity,
+        unit_price=receipt.unit_cost,
+        subtotal=receipt.total_amount,
+        total_amount=receipt.total_amount,
+        note=receipt.note,
+        created_at=receipt.received_at,
+        received_at=receipt.received_at,
+    )
 
 
 @router.patch("/{product_id}", response_model=InventoryListItem)

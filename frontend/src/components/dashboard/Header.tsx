@@ -19,6 +19,8 @@ export const Header: React.FC<HeaderProps> = ({ activeMenu, user }) => {
     switch (activeMenu) {
       case 'OVERVIEW':
         return 'Bảng Điều Khiển & Thống Kê';
+      case 'STATISTIC':
+        return 'Báo Cáo Thống Kê';
       case 'POS':
         return 'Màn Hình Bán Hàng (Thu Ngân POS)';
       case 'INVENTORY':

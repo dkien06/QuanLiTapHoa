@@ -37,23 +37,27 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
   // Khi nhập Barcode, tự động tra cứu xem sản phẩm đã có sẵn trong kho tiệm chưa
   useEffect(() => {
     const trimmed = barcode.trim().toLowerCase();
-    if (trimmed.length >= 6) {
-      const allProducts = inventoryService.getAllProducts();
-      const matched = allProducts.find((p) => p.barcode.toLowerCase() === trimmed);
-      if (matched) {
+    if (trimmed.length < 6) {
+      setMatchedProductNotice(null);
+      return;
+    }
+    let active = true;
+    void inventoryService.getInventoryPage({ keyword: barcode.trim(), category: 'ALL', onlyLowStock: false, page: 1, pageSize: 10 })
+      .then((result) => {
+        if (!active) return;
+        const matched = result.products.find((product) => product.barcode.toLowerCase() === trimmed);
+        if (!matched) {
+          setMatchedProductNotice(null);
+          return;
+        }
         setProductName(matched.name);
         setUnit(matched.unit);
         setCostPriceInput(matched.costPrice.toString());
         setSellingPriceInput(matched.sellingPrice.toString());
-        setMatchedProductNotice(
-          `Tìm thấy trong kho: "${matched.name}" (Tồn hiện tại: ${matched.stockQuantity} ${matched.unit})`
-        );
-      } else {
-        setMatchedProductNotice(null);
-      }
-    } else {
-      setMatchedProductNotice(null);
-    }
+        setMatchedProductNotice(`Tìm thấy trong kho: "${matched.name}" (Tồn hiện tại: ${matched.stockQuantity} ${matched.unit})`);
+      })
+      .catch(() => { if (active) setMatchedProductNotice(null); });
+    return () => { active = false; };
   }, [barcode]);
 
   const quantity = parseInt(quantityInput, 10) || 0;

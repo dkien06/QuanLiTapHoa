@@ -14,6 +14,7 @@ export function StoreOrdersPage() {
 
   const selectMenu = (tab: DashboardTab) => {
     if (tab === 'OVERVIEW') navigate('/dashboard');
+    else if (tab === 'STATISTIC') navigate('/statistic');
     else if (tab === 'POS') navigate('/pos');
     else if (tab === 'INVENTORY') navigate('/inventory');
   };

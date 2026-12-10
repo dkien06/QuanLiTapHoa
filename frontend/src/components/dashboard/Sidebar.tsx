@@ -5,7 +5,7 @@ import { Store, ShoppingCart, Boxes, BarChart3, LogOut, MapPin, ClipboardList, P
 import { inventoryService } from '../../services/inventoryService';
 import { MOCK_MODE, MOCK_DEFAULT_USER } from '../../mock/mockConfig';
 
-export type DashboardTab = 'OVERVIEW' | 'POS' | 'INVENTORY' | 'SUPPLIER_ORDERS' | 'SUPPLIER_PRODUCTION' | 'STORE_ORDERS' | 'NEW_PRODUCT' | 'CATALOG';
+export type DashboardTab = 'OVERVIEW' | 'STATISTIC' | 'POS' | 'INVENTORY' | 'SUPPLIER_ORDERS' | 'SUPPLIER_PRODUCTION' | 'STORE_ORDERS' | 'NEW_PRODUCT' | 'CATALOG';
 
 interface SidebarProps {
   user: User;
@@ -50,6 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ user, activeMenu, onSelectMenu
           <button type="button" onClick={() => navigate('/supplier/inventory')} className={menuClass('CATALOG')}><PackageCheck className="h-4 w-4" /><span>Kho & Điều chỉnh</span></button>
         </> : <>
           <button type="button" onClick={() => onSelectMenu('OVERVIEW')} className={menuClass('OVERVIEW')}><BarChart3 className="h-4 w-4" /><span>Tổng Quan & Thống Kê</span></button>
+          {user.role === 'OWNER' && <button type="button" onClick={() => navigate('/statistic')} className={menuClass('STATISTIC')}><BarChart3 className="h-4 w-4" /><span>Báo Cáo Chi Tiết</span></button>}
           <button type="button" onClick={() => navigate('/pos')} className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"><span className="flex items-center gap-3"><ShoppingCart className="h-4 w-4 text-blue-400" />Bán Hàng (POS)</span><kbd className="keycap text-slate-800">F2</kbd></button>
           <button type="button" onClick={() => navigate('/inventory')} className={`${menuClass('INVENTORY')} justify-between`}><span className="flex items-center gap-3"><Boxes className="h-4 w-4 text-amber-400" />Quản Lý Kho</span>{lowStockCount > 0 && <span className="rounded-md border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-amber-300">{lowStockCount} sắp hết</span>}</button>
           <button type="button" onClick={() => navigate('/store/orders')} className={menuClass('STORE_ORDERS')}><ClipboardList className="h-4 w-4" /><span>Theo dõi đơn</span></button>

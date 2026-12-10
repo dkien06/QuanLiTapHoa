@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { User } from '../../types/auth';
 import type {
   CategoryDistributionData,
@@ -31,6 +32,7 @@ const timeRangeOptions: { value: TimeRange; label: string }[] = [
 ];
 
 export function StoreDashboardPage({ user, onLogout }: StoreDashboardPageProps) {
+  const navigate = useNavigate();
   const [activeMenu, setActiveMenu] = useState<DashboardTab>('OVERVIEW');
   const [timeRange, setTimeRange] = useState<TimeRange>('MONTH');
   const [financial, setFinancial] = useState<FinancialSummary | null>(null);
@@ -117,11 +119,11 @@ export function StoreDashboardPage({ user, onLogout }: StoreDashboardPageProps) 
       <StatsCards financial={financial} operations={operations} loading={loadingMetrics} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <TopSellingProducts products={topProducts} loading={loadingMetrics} />
+          <TopSellingProducts products={topProducts} loading={loadingMetrics} onViewAll={user.role === 'OWNER' ? () => navigate('/statistic') : undefined} />
         </div>
         <CategoryDistribution data={categoryDistribution} loading={loadingMetrics} />
       </div>
-      <QuickActions />
+      <QuickActions canExportReport={user.role === 'OWNER'} />
     </>
   );
 

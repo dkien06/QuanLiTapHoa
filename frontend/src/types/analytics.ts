@@ -8,6 +8,25 @@ export interface LowStockItem {
 
 export interface FinancialSummary {
   total_revenue: string | number;
+  total_discount?: string | number;
+  total_orders?: number;
+  average_order_value?: string | number;
+  total_purchase_cost?: string | number;
+  estimated_period_profit?: string | number;
+  previous_period_revenue?: string | number | null;
+  revenue_growth_percent?: string | number | null;
+}
+
+export interface RevenueSeriesPoint {
+  period_start: string;
+  label: string;
+  revenue: string | number;
+  orders_count: number;
+}
+
+export interface RevenueSeries {
+  granularity: 'hour' | 'day' | 'month';
+  points: RevenueSeriesPoint[];
 }
 
 export interface OperationsSummary {

@@ -250,7 +250,25 @@ Ghi nhận các lần nhà cung cấp sản xuất hoặc nhập thêm sản ph�
 
 * **Chỉ mục:** `idx_supplier_production_store_produced` theo nhà cung cấp và thời điểm sản xuất; `idx_supplier_production_product_produced` theo sản phẩm và thời điểm sản xuất.
 
-## 12. Bảng `notifications` (Hệ thống Thông báo)
+## 12. Bảng `manual_purchase_receipts` (Phiếu nhập hàng thủ công)
+Lưu riêng từng lần nhập ngoài/B2B thủ công để báo cáo tiền nhập theo ngày nhận; lịch sử giá vốn không bị mất khi giá vốn hiện tại trong kho được cập nhật.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
+| :--- | :--- | :--- | :--- |
+| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Mã phiếu nhập |
+| `store_id` | UUID | FK -> `stores(id)`, NOT NULL | Cửa hàng nhận hàng |
+| `product_id` | UUID | FK -> `products(id)`, NOT NULL | Sản phẩm nhập |
+| `supplier_name` | VARCHAR(150) | NOT NULL | Nhà cung cấp/nguồn nhập |
+| `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng nhập lần này |
+| `unit_cost` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_cost >= 0`) | Giá nhập mỗi đơn vị tại thời điểm này |
+| `total_amount` | NUMERIC(14, 2) | NOT NULL, CHECK (`total_amount >= 0`) | Tổng tiền lần nhập (`quantity × unit_cost`) |
+| `recorded_by` | UUID | FK phức hợp -> `users(store_id, id)`, NOT NULL | Người ghi nhận thuộc cửa hàng nhận hàng |
+| `received_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm ghi nhận nhập hàng |
+| `note` | TEXT | NULL | Ghi chú phiếu nhập |
+
+* **Chỉ mục:** `idx_manual_receipts_store_received` theo cửa hàng và thời điểm nhận.
+
+## 13. Bảng `notifications` (Hệ thống Thông báo)
 Lưu thông báo gửi cho người dùng về trạng thái đơn nhập hoặc cảnh báo tồn kho thấp.
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |

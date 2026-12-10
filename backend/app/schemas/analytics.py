@@ -18,7 +18,26 @@ class FinancialSummaryResponse(BaseModel):
         default=Decimal("0.00"),
         description="Tổng doanh thu từ các đơn bán hàng"
     )
+    total_discount: Decimal = Field(default=Decimal("0.00"), description="Tổng giảm giá trên các hóa đơn")
+    total_orders: int = Field(default=0, description="Số hóa đơn bán trong kỳ")
+    average_order_value: Decimal = Field(default=Decimal("0.00"), description="Doanh thu trung bình mỗi hóa đơn")
+    total_purchase_cost: Decimal = Field(default=Decimal("0.00"), description="Tổng tiền nhập hàng đã nhận trong kỳ, gồm B2B và nhập thủ công")
+    estimated_period_profit: Decimal = Field(default=Decimal("0.00"), description="Doanh thu sau giảm giá trừ tiền nhập hàng đã nhận trong kỳ")
+    previous_period_revenue: Optional[Decimal] = Field(default=None, description="Doanh thu của kỳ liền trước có cùng độ dài")
+    revenue_growth_percent: Optional[Decimal] = Field(default=None, description="Tỷ lệ tăng trưởng doanh thu so với kỳ trước")
     model_config = ConfigDict(from_attributes=True)
+
+
+class RevenueSeriesPoint(BaseModel):
+    period_start: datetime
+    label: str
+    revenue: Decimal
+    orders_count: int
+
+
+class RevenueSeriesResponse(BaseModel):
+    granularity: str
+    points: List[RevenueSeriesPoint]
 
 
 # -------------------------------------------------------------

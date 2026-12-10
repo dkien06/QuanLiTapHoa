@@ -5,6 +5,7 @@ import type { TopSellingProduct } from '../../types/analytics';
 interface TopSellingProductsProps {
   products?: TopSellingProduct[];
   loading?: boolean;
+  onViewAll?: () => void;
 }
 
 const formatCurrency = (amount: string | number | undefined): string => {
@@ -17,6 +18,7 @@ const formatCurrency = (amount: string | number | undefined): string => {
 export const TopSellingProducts: React.FC<TopSellingProductsProps> = ({
   products = [],
   loading = false,
+  onViewAll,
 }) => {
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
@@ -31,9 +33,7 @@ export const TopSellingProducts: React.FC<TopSellingProductsProps> = ({
               <p className="text-xs text-slate-400">Xếp hạng theo số lượng bán ra trong kỳ</p>
             </div>
           </div>
-          <span className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer">
-            Xem tất cả
-          </span>
+          {onViewAll && <button type="button" onClick={onViewAll} className="text-xs font-semibold text-blue-600 hover:text-blue-700">Xem tất cả</button>}
         </div>
 
         {/* Loading Skeleton */}

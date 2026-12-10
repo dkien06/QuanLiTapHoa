@@ -7,9 +7,27 @@ import type {
   TopSellingProduct,
   CategoryDistributionData,
   TimeRangeFilter,
+  RevenueSeries,
 } from '../types/analytics';
 
 export const analyticsService = {
+  async getRevenueSeries(
+    timeRange?: TimeRangeFilter | string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<RevenueSeries> {
+    if (MOCK_MODE) {
+      await new Promise((r) => setTimeout(r, MOCK_DELAY_MS));
+      return { granularity: 'day', points: [] };
+    }
+    const params: Record<string, string> = { granularity: 'auto' };
+    if (timeRange) params.time_range = timeRange.toLowerCase();
+    if (startDate) params.start_date = startDate;
+    if (endDate) params.end_date = endDate;
+    const { data } = await api.get<RevenueSeries>('/analytics/revenue-series', { params });
+    return data;
+  },
+
   /**
    * Lấy tổng doanh thu trong khoảng thời gian đã chọn
    */

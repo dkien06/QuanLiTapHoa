@@ -69,6 +69,43 @@ class InventoryUpdateRequest(BaseModel):
     mode: str = Field(default="absolute", pattern="^(absolute|delta)$")
 
 
+class ManualImportRequest(BaseModel):
+    supplier_name: str = Field(min_length=1, max_length=150)
+    product_name: str = Field(min_length=1, max_length=255)
+    barcode: str = Field(min_length=1, max_length=50)
+    quantity: int = Field(gt=0)
+    cost_price: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    selling_price: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    note: Optional[str] = Field(default=None, max_length=1000)
+
+
+class ManualImportResponse(BaseModel):
+    id: uuid.UUID
+    order_code: str
+    type: str = "MANUAL"
+    status: str = "RECEIVED"
+    status_label: str = "Đã nhập kho"
+    supplier_name: str
+    product_id: uuid.UUID
+    barcode: str
+    product_name: str
+    quantity: int
+    unit_price: Decimal
+    subtotal: Decimal
+    total_amount: Decimal
+    note: Optional[str] = None
+    created_at: datetime
+    received_at: datetime
+
+
+class ManualImportHistoryResponse(BaseModel):
+    items: List[ManualImportResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
 class StoreCategoryItem(BaseModel):
     id: uuid.UUID
     name: str

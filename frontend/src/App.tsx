@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
@@ -8,6 +8,8 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { SupplierOrdersPage } from './pages/supplier/SupplierOrdersPage';
 import { StoreOrdersPage } from './pages/store/StoreOrdersPage';
 import { SupplierNewProductPage } from './pages/supplier/SupplierNewProductPage';
+import { StoreStatisticPage } from './pages/store/StoreStatisticPage';
+import { authService } from './services/authService';
 
 function App() {
   return (
@@ -20,6 +22,14 @@ function App() {
           element={
             <ProtectedRoute>
               <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/statistic"
+          element={
+            <ProtectedRoute>
+              <StoreStatisticRoute />
             </ProtectedRoute>
           }
         />
@@ -51,6 +61,19 @@ function App() {
       </Routes>
     </BrowserRouter>
   );
+}
+
+function StoreStatisticRoute() {
+  const navigate = useNavigate();
+  const user = authService.getStoredUser();
+  if (!user || user.storeType !== 'GROCERY' || user.role !== 'OWNER') {
+    return <Navigate to="/dashboard" replace />;
+  }
+  const handleLogout = () => {
+    authService.logout();
+    navigate('/login', { replace: true });
+  };
+  return <StoreStatisticPage user={user} onLogout={handleLogout} />;
 }
 
 export default App;

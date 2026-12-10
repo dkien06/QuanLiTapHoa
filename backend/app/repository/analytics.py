@@ -6,8 +6,10 @@ from uuid import UUID
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.order import SalesOrder, SalesOrderItem
+from app.models.order import PurchaseOrder, SalesOrder, SalesOrderItem
+from app.models.enums import PurchaseOrderStatus
 from app.models.inventory import StoreInventory
+from app.models.manual_purchase import ManualPurchaseReceipt
 from app.models.product import Product
 from app.models.store import StoreCategory
 
@@ -25,12 +27,14 @@ class AnalyticsRepository:
         store_id: UUID,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
-    ) -> Dict[str, Decimal]:
+    ) -> Dict[str, Decimal | int]:
         """
         Tính tổng doanh thu của cửa hàng trong khoảng thời gian đã chọn.
         """
         rev_stmt = select(
-            func.coalesce(func.sum(SalesOrder.total_amount), Decimal("0.00"))
+            func.coalesce(func.sum(SalesOrder.total_amount), Decimal("0.00")).label("total_revenue"),
+            func.coalesce(func.sum(SalesOrder.discount_amount), Decimal("0.00")).label("total_discount"),
+            func.count(SalesOrder.id).label("total_orders"),
         ).where(SalesOrder.store_id == store_id)
 
         if start_date:
@@ -39,9 +43,64 @@ class AnalyticsRepository:
             rev_stmt = rev_stmt.where(SalesOrder.created_at <= end_date)
 
         rev_result = await self.db.execute(rev_stmt)
-        total_revenue = rev_result.scalar_one()
+        sales = rev_result.mappings().one()
 
-        return {"total_revenue": Decimal(str(total_revenue))}
+        received_at = func.coalesce(PurchaseOrder.received_at, PurchaseOrder.created_at)
+        b2b_stmt = select(func.coalesce(func.sum(PurchaseOrder.total_amount), Decimal("0.00"))).where(
+            PurchaseOrder.grocery_store_id == store_id,
+            PurchaseOrder.status == PurchaseOrderStatus.RECEIVED,
+        )
+        manual_stmt = select(func.coalesce(func.sum(ManualPurchaseReceipt.total_amount), Decimal("0.00"))).where(
+            ManualPurchaseReceipt.store_id == store_id,
+        )
+        if start_date:
+            b2b_stmt = b2b_stmt.where(received_at >= start_date)
+            manual_stmt = manual_stmt.where(ManualPurchaseReceipt.received_at >= start_date)
+        if end_date:
+            b2b_stmt = b2b_stmt.where(received_at <= end_date)
+            manual_stmt = manual_stmt.where(ManualPurchaseReceipt.received_at <= end_date)
+
+        b2b_result = await self.db.execute(b2b_stmt)
+        manual_result = await self.db.execute(manual_stmt)
+        total_purchase_cost = Decimal(str(b2b_result.scalar_one())) + Decimal(str(manual_result.scalar_one()))
+        total_revenue = Decimal(str(sales["total_revenue"]))
+
+        return {
+            "total_revenue": total_revenue,
+            "total_discount": Decimal(str(sales["total_discount"])),
+            "total_orders": int(sales["total_orders"] or 0),
+            "average_order_value": total_revenue / int(sales["total_orders"]) if sales["total_orders"] else Decimal("0.00"),
+            "total_purchase_cost": total_purchase_cost,
+            "estimated_period_profit": total_revenue - total_purchase_cost,
+        }
+
+    async def get_sales_date_bounds(self, store_id: UUID) -> tuple[datetime | None, datetime | None]:
+        result = await self.db.execute(select(func.min(SalesOrder.created_at), func.max(SalesOrder.created_at)).where(SalesOrder.store_id == store_id))
+        return result.one()
+
+    async def get_revenue_series(
+        self,
+        store_id: UUID,
+        start_date: datetime,
+        end_date: datetime,
+        granularity: str,
+    ) -> List[Dict[str, Any]]:
+        local_created_at = func.timezone("Asia/Ho_Chi_Minh", SalesOrder.created_at)
+        bucket = func.date_trunc(granularity, local_created_at).label("period_start")
+        stmt = select(
+            bucket,
+            func.coalesce(func.sum(SalesOrder.total_amount), Decimal("0.00")).label("revenue"),
+            func.count(SalesOrder.id).label("orders_count"),
+        ).where(
+            SalesOrder.store_id == store_id,
+            SalesOrder.created_at >= start_date,
+            SalesOrder.created_at <= end_date,
+        ).group_by(bucket).order_by(bucket)
+        result = await self.db.execute(stmt)
+        return [
+            {"period_start": row["period_start"], "revenue": Decimal(str(row["revenue"] or 0)), "orders_count": int(row["orders_count"] or 0)}
+            for row in result.mappings().all()
+        ]
 
     # ---------------------------------------------------------
     # API 2: Số SP khác nhau đã bán, Tổng đơn, Tổng tồn kho, Low stock
