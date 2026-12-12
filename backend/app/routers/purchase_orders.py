@@ -282,7 +282,15 @@ async def update_purchase_order_status(
                     )
                     supplier_low_stock_targets.append((inventory, prod_name))
 
+    grocery_store = await db.get(Store, order.grocery_store_id)
+    supplier_store = await db.get(Store, order.supplier_store_id)
+
     if store_type == StoreType.GROCERY and target == PurchaseOrderStatus.RECEIVED:
+        default_threshold = (
+            grocery_store.default_low_stock_threshold
+            if grocery_store is not None
+            else 30
+        )
         for line in order_items:
             inventory = await db.scalar(
                 select(StoreInventory)
@@ -299,7 +307,7 @@ async def update_purchase_order_status(
                     quantity=0,
                     cost_price=line.unit_price,
                     selling_price=line.unit_price,
-                    low_stock_threshold=30,
+                    low_stock_threshold=default_threshold,
                 )
                 db.add(inventory)
             inventory.quantity += line.quantity
@@ -312,8 +320,6 @@ async def update_purchase_order_status(
         order.cancellation_reason = payload.reason.strip() if payload.reason and payload.reason.strip() else None
 
     noti_service = _notification_service(db)
-    grocery_store = await db.get(Store, order.grocery_store_id)
-    supplier_store = await db.get(Store, order.supplier_store_id)
     await noti_service.notify_purchase_order_event(
         order=order,
         target_status=target,

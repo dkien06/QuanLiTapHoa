@@ -105,7 +105,7 @@ class SupplierProductService:
                     selling_price=wholesale_price,
                     cost_price=production_cost,
                     store_category_id=store_category.id,
-                    low_stock_threshold=30,
+                    low_stock_threshold=store.default_low_stock_threshold,
                 )
                 self.db.add(inventory)
             else:

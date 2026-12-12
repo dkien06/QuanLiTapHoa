@@ -83,16 +83,20 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
 
     return user
 
-async def get_current_owner(current_user: User = Depends(get_current_user)) -> User:
+async def require_owner(current_user: User = Depends(get_current_user)) -> User:
     """
-    Dependency kiểm tra user hiện tại có phải chủ cửa hàng hay không.
-    Chỉ OWNER mới được phép thực hiện các thao tác quản lý nhân viên.
+    Dependency kiểm tra user hiện tại có phải chủ cửa hàng/xưởng hay không.
+    Chỉ OWNER mới được phép thực hiện các thao tác quản trị.
     """
     if current_user.role != UserRole.OWNER:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Chỉ chủ cửa hàng mới có quyền thực hiện thao tác này"
+            detail="Chỉ chủ cửa hàng mới có quyền thực hiện thao tác này",
         )
 
     return current_user
+
+
+get_current_owner = require_owner
+
 

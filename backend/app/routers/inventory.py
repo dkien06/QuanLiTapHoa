@@ -94,8 +94,8 @@ async def create_manual_import(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ManualImportResponse:
-    store_type = await db.scalar(select(Store.store_type).where(Store.id == current_user.store_id))
-    if store_type != StoreType.GROCERY:
+    store = await db.get(Store, current_user.store_id)
+    if store is None or store.store_type != StoreType.GROCERY:
         raise HTTPException(status_code=403, detail="Chỉ cửa hàng tạp hóa được ghi nhận nhập kho thủ công.")
 
     supplier_name = payload.supplier_name.strip()
@@ -125,7 +125,7 @@ async def create_manual_import(
             quantity=payload.quantity,
             cost_price=unit_cost,
             selling_price=payload.selling_price if payload.selling_price is not None else unit_cost,
-            low_stock_threshold=30,
+            low_stock_threshold=store.default_low_stock_threshold,
         )
         db.add(inventory)
     else:

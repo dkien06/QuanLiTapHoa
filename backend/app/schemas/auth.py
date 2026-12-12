@@ -33,6 +33,7 @@ class StoreResponse(BaseModel):
     store_type: StoreType
     phone: Optional[str] = None
     address: Optional[str] = None
+    default_low_stock_threshold: int = 30
 
     model_config = ConfigDict(from_attributes=True)
 
