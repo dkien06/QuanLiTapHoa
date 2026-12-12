@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.models.enums import UserRole
+from app.models.enums import StoreType, UserRole
+from app.models.store import Store
 from app.models.user import User
 from app.repository.user import UserRepository
 from app.schemas.auth import TokenPayload
@@ -98,5 +99,61 @@ async def require_owner(current_user: User = Depends(get_current_user)) -> User:
 
 
 get_current_owner = require_owner
+
+
+async def get_current_store(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Store:
+    """Lấy Store tương ứng với current_user (tận dụng relationship đã load sẵn nếu có)."""
+    store = getattr(current_user, "store", None)
+    if store is None:
+        store = await db.get(Store, current_user.store_id)
+    if store is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy thông tin cửa hàng.",
+        )
+    return store
+
+
+def require_store_type(*allowed_types: StoreType, owner_only: bool = False):
+    """
+    Dependency factory kiểm tra StoreType (và tùy chọn yêu cầu role = OWNER).
+    """
+    user_dependency = require_owner if owner_only else get_current_user
+
+    async def _dependency(
+        current_user: User = Depends(user_dependency),
+        db: AsyncSession = Depends(get_db),
+    ) -> User:
+        store = getattr(current_user, "store", None)
+        if store is None:
+            store = await db.get(Store, current_user.store_id)
+        if store is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Không tìm thấy thông tin cửa hàng.",
+            )
+        if store.store_type not in allowed_types:
+            if allowed_types == (StoreType.GROCERY,):
+                detail = "Chỉ tài khoản cửa hàng tạp hóa mới có quyền truy cập chức năng này."
+            elif allowed_types == (StoreType.SUPPLIER,):
+                detail = "Chỉ tài khoản nhà cung ứng mới có quyền truy cập chức năng này."
+            else:
+                detail = "Loại hình cửa hàng không có quyền truy cập chức năng này."
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=detail,
+            )
+        return current_user
+
+    return _dependency
+
+
+require_grocery_user = require_store_type(StoreType.GROCERY)
+require_grocery_owner = require_store_type(StoreType.GROCERY, owner_only=True)
+require_supplier_user = require_store_type(StoreType.SUPPLIER)
+require_supplier_owner = require_store_type(StoreType.SUPPLIER, owner_only=True)
 
 
