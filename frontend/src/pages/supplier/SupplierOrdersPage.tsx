@@ -15,14 +15,21 @@ import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purch
 
 export function SupplierOrdersPage() {
   const user = authService.getStoredUser() || MOCK_DEFAULT_USER;
+  const isStaff = user.role === 'STAFF';
   const companyId = user.supplierCompanyId || user.storeId;
   const navigate = useNavigate();
   const [orders, setOrders] = useState<PurchaseOrderRecord[]>([]);
-  const [selectedStatus, setSelectedStatus] = useState<PurchaseOrderStatus>('PENDING');
+  const [selectedStatus, setSelectedStatus] = useState<PurchaseOrderStatus>(
+    isStaff ? 'CONFIRMED' : 'PENDING',
+  );
   const [reject, setReject] = useState<PurchaseOrderRecord>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [active] = useState<DashboardTab>('SUPPLIER_ORDERS');
+
+  const allowedStatuses: PurchaseOrderStatus[] | undefined = isStaff
+    ? ['CONFIRMED', 'SHIPPING']
+    : undefined;
 
   const loadOrders = useCallback(async () => {
     try {
@@ -68,6 +75,9 @@ export function SupplierOrdersPage() {
   const selectMenu = (tab: DashboardTab) => {
     if (tab === 'CATALOG') navigate('/supplier/inventory');
     else if (tab === 'NEW_PRODUCT') navigate('/supplier/products/new');
+    else if (tab === 'SUPPLIER_PRODUCTION') navigate('/supplier/production');
+    else if (tab === 'STAFF') navigate('/staff');
+    else if (tab === 'SETTINGS') navigate('/settings');
     else if (tab === 'OVERVIEW') navigate('/dashboard');
   };
 
@@ -86,9 +96,13 @@ export function SupplierOrdersPage() {
           <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
             Điều phối đơn B2B · FE-07
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Đơn đặt hàng & vận chuyển</h1>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">
+            {isStaff ? 'Chuẩn bị & giao đơn hàng' : 'Đơn đặt hàng & vận chuyển'}
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Duyệt đơn, chuẩn bị hàng và theo dõi tiến độ giao đến tiệm.
+            {isStaff
+              ? 'Chuẩn bị hàng cho các đơn đã được chủ xưởng duyệt và chuyển sang trạng thái đang giao.'
+              : 'Duyệt đơn, chuẩn bị hàng và theo dõi tiến độ giao đến tiệm.'}
           </p>
         </div>
 
@@ -108,6 +122,7 @@ export function SupplierOrdersPage() {
           orders={orders}
           selectedStatus={selectedStatus}
           onSelect={setSelectedStatus}
+          allowedStatuses={allowedStatuses}
         />
 
         <section aria-label={`Đơn ${selectedLabel}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
@@ -128,7 +143,7 @@ export function SupplierOrdersPage() {
                   counterpartyName={order.retailerName || 'Tiệm tạp hóa'}
                   counterpartyDetail={`☎ ${order.retailerPhone || supplierService.getRetailerPhone(order.id)}`}
                   actions={
-                    order.status === 'PENDING' ? (
+                    !isStaff && order.status === 'PENDING' ? (
                       <>
                         <button
                           type="button"
@@ -154,7 +169,7 @@ export function SupplierOrdersPage() {
                         className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white"
                       >
                         <Truck className="h-4 w-4" />
-                        Lấy hàng
+                        Lấy hàng &amp; Giao hàng
                       </button>
                     ) : undefined
                   }

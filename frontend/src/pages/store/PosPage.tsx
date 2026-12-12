@@ -27,6 +27,9 @@ import {
   UserCheck,
   Maximize2,
   Minimize2,
+  ClipboardList,
+  LogOut,
+  Settings,
 } from 'lucide-react';
 
 const generateNewOrderCode = () => {
@@ -291,20 +294,39 @@ export const PosPage: React.FC = () => {
     }
   };
 
+  const isStaff = currentUser?.role === 'STAFF';
+
+  const handleLogout = () => {
+    authService.logout();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col select-none text-slate-800">
       {/* Top POS Header Bar */}
       <header className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between shadow-md shrink-0 border-b border-slate-800">
         <div className="flex items-center space-x-3">
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard')}
-            className="p-1.5 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl transition cursor-pointer flex items-center gap-1 text-xs font-medium"
-            title="Quay lại Bảng điều khiển"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Về Dashboard</span>
-          </button>
+          {isStaff ? (
+            <button
+              type="button"
+              onClick={() => navigate('/store/orders')}
+              className="p-1.5 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl transition cursor-pointer flex items-center gap-1.5 text-xs font-medium"
+              title="Mở danh sách đơn hàng đang giao tới"
+            >
+              <ClipboardList className="w-4 h-4 text-blue-400" />
+              <span className="hidden sm:inline">Nhận đơn hàng</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="p-1.5 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl transition cursor-pointer flex items-center gap-1 text-xs font-medium"
+              title="Quay lại Bảng điều khiển"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Về Dashboard</span>
+            </button>
+          )}
 
           <div className="h-5 w-px bg-slate-700" />
 
@@ -346,6 +368,28 @@ export const PosPage: React.FC = () => {
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
+
+          {isStaff && (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/settings')}
+                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer"
+                title="Cài đặt & Thông tin cá nhân"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-1 px-2.5 py-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-500/15 rounded-lg transition cursor-pointer text-[11px] font-semibold"
+                title="Đăng xuất"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Đăng xuất</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 

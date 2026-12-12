@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_supplier_owner, require_supplier_user
 from app.models.enums import StoreType
 from app.models.inventory import StoreInventory
 from app.models.product import Product
@@ -60,7 +60,7 @@ def _query():
 
 @router.get("", response_model=SupplierInventoryResponse)
 async def list_supplier_inventory(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_supplier_owner),
     db: AsyncSession = Depends(get_db),
 ) -> SupplierInventoryResponse:
     await _require_supplier(current_user, db)
@@ -82,7 +82,7 @@ async def list_supplier_inventory(
 async def search_supplier_inventory(
     search: str = Query(..., min_length=1, max_length=100),
     limit: int = Query(default=10, ge=1, le=20),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_supplier_user),
     db: AsyncSession = Depends(get_db),
 ) -> SupplierInventorySearchResponse:
     await _require_supplier(current_user, db)
@@ -105,7 +105,7 @@ async def search_supplier_inventory(
 async def update_supplier_stock(
     product_id: uuid.UUID,
     payload: SupplierStockUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_supplier_owner),
     db: AsyncSession = Depends(get_db),
 ) -> SupplierInventoryItem:
     await _require_supplier(current_user, db)
@@ -162,7 +162,7 @@ async def update_supplier_stock(
 async def adjust_supplier_stock(
     product_id: uuid.UUID,
     payload: SupplierStockAdjustmentRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_supplier_owner),
     db: AsyncSession = Depends(get_db),
 ) -> SupplierInventoryItem:
     await _require_supplier(current_user, db)

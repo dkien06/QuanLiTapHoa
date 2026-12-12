@@ -11,8 +11,17 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ activeMenu, user }) => {
   const getTitle = () => {
+    if (activeMenu === 'SETTINGS') {
+      return 'Cài Đặt & Thông Tin Cá Nhân';
+    }
+    if (activeMenu === 'STAFF') {
+      return 'Quản Lý Nhân Viên';
+    }
     if (user?.storeType === 'SUPPLIER') {
-      if (activeMenu === 'SUPPLIER_ORDERS') return 'Đơn hàng cần giao';
+      if (activeMenu === 'SUPPLIER_ORDERS') {
+        return user.role === 'STAFF' ? 'Chuẩn Bị Đơn Hàng' : 'Đơn hàng cần giao';
+      }
+      if (activeMenu === 'SUPPLIER_PRODUCTION') return 'Sản xuất lô mới';
       if (activeMenu === 'NEW_PRODUCT') return 'Tạo mặt hàng mới';
       if (activeMenu === 'CATALOG') return 'Kho thành phẩm & Danh mục sỉ';
       return 'Bảng Điều Khiển Nhà Cung Ứng';
@@ -27,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({ activeMenu, user }) => {
       case 'INVENTORY':
         return 'Quản Lý Danh Mục & Nhập Xuất Kho';
       case 'STORE_ORDERS':
-        return 'Theo Dõi Đơn Hàng';
+        return user?.role === 'STAFF' ? 'Nhận Đơn Hàng' : 'Theo Dõi Đơn Hàng';
       default:
         return 'Bảng Điều Khiển';
     }

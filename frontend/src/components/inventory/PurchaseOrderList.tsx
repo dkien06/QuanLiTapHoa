@@ -25,14 +25,18 @@ interface PurchaseOrderListProps {
   onOpenCreatePOModal?: () => void;
   onOrderReceivedSuccess?: (orderCode: string) => void;
   trackingMode?: boolean;
+  initialStatus?: PurchaseOrderStatus | 'ALL';
 }
 
 export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   onOpenCreatePOModal,
   onOrderReceivedSuccess,
   trackingMode = false,
+  initialStatus,
 }) => {
-  const [selectedStatus, setSelectedStatus] = useState<string>(trackingMode ? 'PENDING' : 'ALL');
+  const [selectedStatus, setSelectedStatus] = useState<string>(
+    initialStatus ?? (trackingMode ? 'PENDING' : 'ALL'),
+  );
   const [keyword, setKeyword] = useState<string>('');
   const [orders, setOrders] = useState<PurchaseOrderRecord[]>([]);
   const [allOrders, setAllOrders] = useState<PurchaseOrderRecord[]>(() => MOCK_MODE ? purchaseOrderService.getOrderHistory() : []);

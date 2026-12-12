@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_supplier_owner
 from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.supplier_product import SupplierProductCreateResponse
@@ -27,7 +27,7 @@ async def create_supplier_product(
     first_batch_quantity: int = Form(..., gt=0),
     description: Optional[str] = Form(default=None, max_length=5000),
     image: Optional[UploadFile] = File(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_supplier_owner),
     db: AsyncSession = Depends(get_db),
 ) -> SupplierProductCreateResponse:
     """Create or reuse a catalog product and record its first supplier stock batch."""

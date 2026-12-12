@@ -22,20 +22,28 @@ interface OrderStatusSwitchProps {
   orders: PurchaseOrderRecord[];
   selectedStatus: PurchaseOrderStatus;
   onSelect: (status: PurchaseOrderStatus) => void;
+  allowedStatuses?: PurchaseOrderStatus[];
 }
 
 export function OrderStatusSwitch({
   orders,
   selectedStatus,
   onSelect,
+  allowedStatuses,
 }: OrderStatusSwitchProps) {
+  const visibleStatuses = allowedStatuses?.length
+    ? ORDER_TRACKING_STATUSES.filter((item) => allowedStatuses.includes(item.status))
+    : ORDER_TRACKING_STATUSES;
+  const gridColsClass =
+    visibleStatuses.length <= 2 ? 'grid-cols-2 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4';
+
   return (
     <div
       role="tablist"
       aria-label="Lọc đơn theo trạng thái"
-      className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-4"
+      className={`grid gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 ${gridColsClass}`}
     >
-      {ORDER_TRACKING_STATUSES.map((item) => {
+      {visibleStatuses.map((item) => {
         const count = orders.filter((order) => order.status === item.status).length;
         const isSelected = selectedStatus === item.status;
 

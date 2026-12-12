@@ -7,7 +7,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import (
+    require_grocery_owner,
+    require_grocery_user,
+    require_owner,
+)
 from app.models.user import User
 from app.models.enums import StoreType
 from app.models.manual_purchase import ManualPurchaseReceipt
@@ -45,7 +49,7 @@ async def list_manual_imports(
     page_size: int = Query(default=10, ge=1, le=100),
     start_date: datetime | None = Query(default=None),
     end_date: datetime | None = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     db: AsyncSession = Depends(get_db),
 ) -> ManualImportHistoryResponse:
     base = select(ManualPurchaseReceipt).where(ManualPurchaseReceipt.store_id == current_user.store_id)
@@ -91,11 +95,11 @@ async def list_manual_imports(
 @router.post("/manual-imports", response_model=ManualImportResponse, status_code=201)
 async def create_manual_import(
     payload: ManualImportRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     db: AsyncSession = Depends(get_db),
 ) -> ManualImportResponse:
-    store_type = await db.scalar(select(Store.store_type).where(Store.id == current_user.store_id))
-    if store_type != StoreType.GROCERY:
+    store = await db.get(Store, current_user.store_id)
+    if store is None or store.store_type != StoreType.GROCERY:
         raise HTTPException(status_code=403, detail="Chỉ cửa hàng tạp hóa được ghi nhận nhập kho thủ công.")
 
     supplier_name = payload.supplier_name.strip()
@@ -125,7 +129,7 @@ async def create_manual_import(
             quantity=payload.quantity,
             cost_price=unit_cost,
             selling_price=payload.selling_price if payload.selling_price is not None else unit_cost,
-            low_stock_threshold=30,
+            low_stock_threshold=store.default_low_stock_threshold,
         )
         db.add(inventory)
     else:
@@ -171,7 +175,7 @@ async def create_manual_import(
 async def update_inventory_item(
     product_id: uuid.UUID,
     payload: InventoryUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     db: AsyncSession = Depends(get_db),
 ) -> InventoryListItem:
     """Update a store-specific selling price and low-stock threshold."""
@@ -241,7 +245,7 @@ async def update_inventory_item(
 
 @router.get("/categories", response_model=StoreCategoryListResponse)
 async def list_store_categories(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_owner),
     db: AsyncSession = Depends(get_db),
 ) -> StoreCategoryListResponse:
     rows = (await db.execute(
@@ -260,7 +264,7 @@ async def list_store_categories(
 @router.post("/categories", response_model=StoreCategoryItem, status_code=201)
 async def create_store_category(
     payload: StoreCategoryCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_owner),
     db: AsyncSession = Depends(get_db),
 ) -> StoreCategoryItem:
     name = payload.name.strip()
@@ -279,7 +283,7 @@ async def create_store_category(
 async def rename_store_category(
     category_id: uuid.UUID,
     payload: StoreCategoryUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_owner),
     db: AsyncSession = Depends(get_db),
 ) -> StoreCategoryItem:
     category = await db.scalar(select(StoreCategory).where(StoreCategory.id == category_id, StoreCategory.store_id == current_user.store_id))
@@ -299,7 +303,7 @@ async def rename_store_category(
 @router.delete("/categories/{category_id}", status_code=204)
 async def delete_store_category(
     category_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_owner),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     category = await db.scalar(select(StoreCategory).where(StoreCategory.id == category_id, StoreCategory.store_id == current_user.store_id))
@@ -319,7 +323,7 @@ async def get_inventory(
     low_stock_only: bool = Query(default=False),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     db: AsyncSession = Depends(get_db),
 ) -> InventoryListResponse:
     """Return this store's inventory page, filters, categories and stock stats."""
@@ -418,7 +422,7 @@ async def get_inventory(
 async def get_inventory_suggestions(
     search: str = Query(..., min_length=1, max_length=100),
     limit: int = Query(default=5, ge=1, le=5),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_user),
     db: AsyncSession = Depends(get_db),
 ) -> InventorySuggestionResponse:
     """Search this user's store inventory for POS autocomplete suggestions."""

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { authService } from '../../services/authService';
 import { Loader2 } from 'lucide-react';
-import { MOCK_MODE } from '../../mock/mockConfig';
+import { canAccessRoute, getDefaultRoute } from '../../utils/roleRouting';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -55,27 +55,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
-  // Keep store and supplier access scoped to their account type.
-  if (location.pathname.startsWith('/supplier/')) {
-    const user = authService.getStoredUser();
-    if (user?.storeType !== 'SUPPLIER' || user.role !== 'OWNER') return <Navigate to="/dashboard" replace />;
+  const currentUser = authService.getStoredUser();
+  if (!currentUser) {
+    return <Navigate to="/login" replace />;
   }
-  if (location.pathname.startsWith('/store/')) {
-    const user = authService.getStoredUser();
-    if (user?.storeType !== 'GROCERY') return <Navigate to="/dashboard" replace />;
-  }
-  if (!MOCK_MODE && !location.pathname.startsWith('/supplier/') && location.pathname !== '/dashboard' && location.pathname !== '/statistic' && location.pathname !== '/pos' && location.pathname !== '/inventory' && location.pathname !== '/store/orders') {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <section className="max-w-lg rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">API chưa sẵn sàng cho màn hình này</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            MOCK_MODE đang tắt nên ứng dụng không dùng dữ liệu mẫu. Dashboard vẫn tải dữ liệu qua API;
-            Dashboard, POS và xem tồn kho dùng API thật; các thao tác nhập hàng chưa được kết nối trong chế độ này.
-          </p>
-        </section>
-      </main>
-    );
+
+  if (!canAccessRoute(currentUser, location.pathname, location.search)) {
+    return <Navigate to={getDefaultRoute(currentUser)} replace />;
   }
 
   return <>{children}</>;

@@ -8,6 +8,7 @@ import { authService } from '../../services/authService';
 
 export function StoreOrdersPage() {
   const user = authService.getStoredUser() || MOCK_DEFAULT_USER;
+  const isStaff = user.role === 'STAFF';
   const navigate = useNavigate();
   const [notice, setNotice] = useState('');
   const [active] = useState<DashboardTab>('STORE_ORDERS');
@@ -17,6 +18,8 @@ export function StoreOrdersPage() {
     else if (tab === 'STATISTIC') navigate('/statistic');
     else if (tab === 'POS') navigate('/pos');
     else if (tab === 'INVENTORY') navigate('/inventory');
+    else if (tab === 'STAFF') navigate('/staff');
+    else if (tab === 'SETTINGS') navigate('/settings');
   };
 
   const logout = () => {
@@ -34,13 +37,15 @@ export function StoreOrdersPage() {
       <div className="space-y-5">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
-            Cửa hàng · Đơn nhập hàng
+            Cửa hàng · {isStaff ? 'Nhận đơn hàng' : 'Đơn nhập hàng'}
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            Theo dõi trạng thái đơn
+            {isStaff ? 'Nhận đơn hàng đang giao tới' : 'Theo dõi trạng thái đơn'}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Theo dõi tiến độ đơn từ xưởng và xác nhận nhận hàng để cập nhật tồn kho.
+            {isStaff
+              ? 'Kiểm tra các đơn đang giao tới cửa hàng và bấm xác nhận khi đã nhận đủ hàng.'
+              : 'Theo dõi tiến độ đơn từ xưởng và xác nhận nhận hàng để cập nhật tồn kho.'}
           </p>
         </div>
 
@@ -49,7 +54,11 @@ export function StoreOrdersPage() {
             Đã nhận đơn {notice} và cập nhật tồn kho.
           </div>
         )}
-        <PurchaseOrderList trackingMode onOrderReceivedSuccess={setNotice} />
+        <PurchaseOrderList
+          trackingMode
+          initialStatus={isStaff ? 'SHIPPING' : 'PENDING'}
+          onOrderReceivedSuccess={setNotice}
+        />
       </div>
     </DashboardShell>
   );

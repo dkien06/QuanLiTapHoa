@@ -15,6 +15,8 @@ from app.routers.categories import router as categories_router
 from app.routers.supplier_production import router as supplier_production_router
 from app.routers.purchase_orders import router as purchase_orders_router
 from app.routers.notifications import router as notifications_router
+from app.routers.settings import router as settings_router
+from app.routers.staff import router as staff_router
 
 app = FastAPI(title="Grocery Management API")
 
@@ -29,6 +31,8 @@ app.include_router(categories_router, prefix="/api/v1")
 app.include_router(supplier_production_router, prefix="/api/v1")
 app.include_router(purchase_orders_router, prefix="/api/v1")
 app.include_router(notifications_router, prefix="/api/v1")
+app.include_router(settings_router, prefix="/api/v1")
+app.include_router(staff_router, prefix="/api/v1")
 
 uploads_directory = Path(__file__).resolve().parents[1] / "uploads"
 uploads_directory.mkdir(parents=True, exist_ok=True)

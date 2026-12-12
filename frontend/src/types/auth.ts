@@ -10,7 +10,9 @@ export interface User {
   storeId: string;
   storeType: StoreType;
   storeName: string;
+  storePhone?: string;
   storeAddress: string;
+  defaultLowStockThreshold?: number;
   supplierCompanyId?: string;
   createdAt?: string;
 }

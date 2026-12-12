@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
-from app.models.enums import PurchaseOrderStatus, StoreType
+from app.core.dependencies import get_current_user, require_grocery_owner
+from app.models.enums import PurchaseOrderStatus, StoreType, UserRole
 from app.models.inventory import StoreInventory
 from app.models.order import PurchaseOrder, PurchaseOrderItem
 from app.models.product import Product
@@ -85,7 +85,9 @@ def _as_response(order: PurchaseOrder) -> PurchaseOrderResponse:
 
 
 async def _store_type(user: User, db: AsyncSession) -> StoreType:
-    store = await db.get(Store, user.store_id)
+    store = getattr(user, "store", None)
+    if store is None:
+        store = await db.get(Store, user.store_id)
     if store is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy cửa hàng.")
     return store.store_type
@@ -93,7 +95,7 @@ async def _store_type(user: User, db: AsyncSession) -> StoreType:
 
 @router.get("/suppliers", response_model=list[OrderSupplierResponse])
 async def list_order_suppliers(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     db: AsyncSession = Depends(get_db),
 ) -> list[OrderSupplierResponse]:
     if await _store_type(current_user, db) != StoreType.GROCERY:
@@ -145,10 +147,24 @@ async def list_purchase_orders(
     stmt = _order_query()
     if store_type == StoreType.SUPPLIER:
         stmt = stmt.where(PurchaseOrder.supplier_store_id == current_user.store_id)
+        if current_user.role != UserRole.OWNER:
+            staff_allowed = {PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.SHIPPING}
+            if order_status is not None:
+                if order_status not in staff_allowed:
+                    return []
+                stmt = stmt.where(PurchaseOrder.status == order_status)
+            else:
+                stmt = stmt.where(
+                    PurchaseOrder.status.in_(
+                        [PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.SHIPPING]
+                    )
+                )
+        elif order_status is not None:
+            stmt = stmt.where(PurchaseOrder.status == order_status)
     else:
         stmt = stmt.where(PurchaseOrder.grocery_store_id == current_user.store_id)
-    if order_status is not None:
-        stmt = stmt.where(PurchaseOrder.status == order_status)
+        if order_status is not None:
+            stmt = stmt.where(PurchaseOrder.status == order_status)
     stmt = stmt.order_by(PurchaseOrder.created_at.desc())
     orders = (await db.execute(stmt)).unique().scalars().all()
     return [_as_response(order) for order in orders]
@@ -157,7 +173,7 @@ async def list_purchase_orders(
 @router.post("", response_model=PurchaseOrderResponse, status_code=status.HTTP_201_CREATED)
 async def create_purchase_order(
     payload: PurchaseOrderCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     db: AsyncSession = Depends(get_db),
 ) -> PurchaseOrderResponse:
     if await _store_type(current_user, db) != StoreType.GROCERY:
@@ -239,6 +255,17 @@ async def update_purchase_order_status(
     previous = order.status
     target = payload.status
     supplier_action = store_type == StoreType.SUPPLIER
+
+    if supplier_action and current_user.role != UserRole.OWNER:
+        if previous == PurchaseOrderStatus.PENDING or target in {
+            PurchaseOrderStatus.CONFIRMED,
+            PurchaseOrderStatus.CANCELLED,
+        }:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Chỉ chủ xưởng mới được xác nhận hoặc hủy đơn hàng.",
+            )
+
     allowed = (
         supplier_action and (
             (previous == PurchaseOrderStatus.PENDING and target in {PurchaseOrderStatus.CONFIRMED, PurchaseOrderStatus.CANCELLED})
@@ -282,7 +309,15 @@ async def update_purchase_order_status(
                     )
                     supplier_low_stock_targets.append((inventory, prod_name))
 
+    grocery_store = await db.get(Store, order.grocery_store_id)
+    supplier_store = await db.get(Store, order.supplier_store_id)
+
     if store_type == StoreType.GROCERY and target == PurchaseOrderStatus.RECEIVED:
+        default_threshold = (
+            grocery_store.default_low_stock_threshold
+            if grocery_store is not None
+            else 30
+        )
         for line in order_items:
             inventory = await db.scalar(
                 select(StoreInventory)
@@ -299,7 +334,7 @@ async def update_purchase_order_status(
                     quantity=0,
                     cost_price=line.unit_price,
                     selling_price=line.unit_price,
-                    low_stock_threshold=30,
+                    low_stock_threshold=default_threshold,
                 )
                 db.add(inventory)
             inventory.quantity += line.quantity
@@ -312,8 +347,6 @@ async def update_purchase_order_status(
         order.cancellation_reason = payload.reason.strip() if payload.reason and payload.reason.strip() else None
 
     noti_service = _notification_service(db)
-    grocery_store = await db.get(Store, order.grocery_store_id)
-    supplier_store = await db.get(Store, order.supplier_store_id)
     await noti_service.notify_purchase_order_event(
         order=order,
         target_status=target,

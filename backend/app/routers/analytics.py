@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_grocery_owner
 from app.models.user import User
 from app.repository.analytics import AnalyticsRepository
 from app.services.analytics import AnalyticsService
@@ -48,7 +48,7 @@ async def get_financial_summary(
         None,
         description="Thời điểm kết thúc (ISO 8601), ví dụ: 2026-10-31T23:59:59Z",
     ),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     service: AnalyticsService = Depends(get_analytics_service),
 ):
     """
@@ -73,7 +73,7 @@ async def get_revenue_series(
     start_date: Optional[datetime] = Query(default=None),
     end_date: Optional[datetime] = Query(default=None),
     granularity: Literal["auto", "hour", "day", "month"] = Query(default="auto"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     service: AnalyticsService = Depends(get_analytics_service),
 ):
     try:
@@ -121,7 +121,7 @@ async def get_operations_summary(
         le=100,
         description="Số lượng tối đa mặt hàng low stock trả về trong danh sách",
     ),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     service: AnalyticsService = Depends(get_analytics_service),
 ):
     """
@@ -171,7 +171,7 @@ async def get_top_selling_products(
         le=50,
         description="Số lượng sản phẩm lấy về (mặc định 5)",
     ),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     service: AnalyticsService = Depends(get_analytics_service),
 ):
     """
@@ -211,7 +211,7 @@ async def get_category_distribution(
         None,
         description="Thời điểm kết thúc (ISO 8601)",
     ),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_grocery_owner),
     service: AnalyticsService = Depends(get_analytics_service),
 ):
     """
