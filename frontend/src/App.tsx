@@ -10,6 +10,7 @@ import { StoreOrdersPage } from './pages/store/StoreOrdersPage';
 import { SupplierNewProductPage } from './pages/supplier/SupplierNewProductPage';
 import { StoreStatisticPage } from './pages/store/StoreStatisticPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
+import { StaffManagementPage } from './pages/staff/StaffManagementPage';
 import { authService } from './services/authService';
 
 function App() {
@@ -55,6 +56,7 @@ function App() {
         <Route path="/supplier/products/new" element={<ProtectedRoute><SupplierNewProductPage /></ProtectedRoute>} />
         <Route path="/supplier/production" element={<ProtectedRoute><Navigate to="/supplier/products/new?mode=production" replace /></ProtectedRoute>} />
         <Route path="/store/orders" element={<ProtectedRoute><StoreOrdersPage /></ProtectedRoute>} />
+        <Route path="/staff" element={<ProtectedRoute><StaffManagementPage /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
         {/* Default route redirects to /dashboard (which redirects to /login if not logged in) */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

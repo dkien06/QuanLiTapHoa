@@ -6,7 +6,7 @@ import type { DashboardTab } from '../../components/dashboard/Sidebar';
 import { MOCK_DEFAULT_USER, MOCK_MODE } from '../../mock/mockConfig';
 import { authService } from '../../services/authService';
 import { supplierProductService, type ProductCategoryOption } from '../../services/supplierProductService';
-import { inventoryService } from '../../services/inventoryService';
+import { inventoryService, type SupplierProductionBatch } from '../../services/inventoryService';
 import type { SupplierCatalogItem } from '../../services/supplierPortalService';
 
 const initialForm = {
@@ -57,9 +57,10 @@ function getSubmitErrorMessage(reason: unknown): string {
 
 export function SupplierNewProductPage() {
   const user = authService.getStoredUser() || MOCK_DEFAULT_USER;
+  const isStaff = user.role === 'STAFF';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const productionMode = searchParams.get('mode') === 'production';
+  const productionMode = isStaff || searchParams.get('mode') === 'production';
   const [form, setForm] = useState(initialForm);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState('');
@@ -67,7 +68,7 @@ export function SupplierNewProductPage() {
   const [submitting, setSubmitting] = useState(false);
   const [systemCategories, setSystemCategories] = useState<ProductCategoryOption[]>([]);
   const [supplierCategories, setSupplierCategories] = useState<ProductCategoryOption[]>([]);
-  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [loadingCategories, setLoadingCategories] = useState(!isStaff);
   const [active, setActive] = useState<DashboardTab>(productionMode ? 'SUPPLIER_PRODUCTION' : 'NEW_PRODUCT');
 
   useEffect(() => {
@@ -81,6 +82,7 @@ export function SupplierNewProductPage() {
   };
 
   useEffect(() => {
+    if (isStaff) return;
     supplierProductService.getCategoryOptions()
       .then((options) => {
         setSystemCategories(options.system);
@@ -88,7 +90,7 @@ export function SupplierNewProductPage() {
       })
       .catch((reason: unknown) => setError(getSubmitErrorMessage(reason)))
       .finally(() => setLoadingCategories(false));
-  }, []);
+  }, [isStaff]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -138,7 +140,9 @@ export function SupplierNewProductPage() {
     if (tab === 'OVERVIEW') navigate('/dashboard');
     else if (tab === 'SUPPLIER_ORDERS') navigate('/supplier/orders');
     else if (tab === 'CATALOG') navigate('/supplier/inventory');
-    else if (tab === 'NEW_PRODUCT') setSearchParams({});
+    else if (tab === 'STAFF') navigate('/staff');
+    else if (tab === 'SETTINGS') navigate('/settings');
+    else if (tab === 'NEW_PRODUCT' && !isStaff) setSearchParams({});
     else if (tab === 'SUPPLIER_PRODUCTION') setSearchParams({ mode: 'production' });
   };
 
@@ -165,24 +169,28 @@ export function SupplierNewProductPage() {
               {productionMode ? 'Tìm mặt hàng đã có theo tên hoặc mã vạch rồi ghi nhận số lượng lô mới vào kho.' : 'Thông tin sản phẩm được lưu trong danh mục công ty; số lượng lô đầu được ghi nhận tại xưởng đang đăng nhập.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('/supplier/inventory')}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Quay lại kho
-          </button>
+          {!isStaff && (
+            <button
+              type="button"
+              onClick={() => navigate('/supplier/inventory')}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Quay lại kho
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-          <button type="button" onClick={() => setSearchParams({})} aria-pressed={!productionMode} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${!productionMode ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-            <PackagePlus className="h-4 w-4" /> Tạo mặt hàng mới
-          </button>
-          <button type="button" onClick={() => setSearchParams({ mode: 'production' })} aria-pressed={productionMode} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${productionMode ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-            <Factory className="h-4 w-4" /> Sản xuất lô mới
-          </button>
-        </div>
+        {!isStaff && (
+          <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+            <button type="button" onClick={() => setSearchParams({})} aria-pressed={!productionMode} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${!productionMode ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+              <PackagePlus className="h-4 w-4" /> Tạo mặt hàng mới
+            </button>
+            <button type="button" onClick={() => setSearchParams({ mode: 'production' })} aria-pressed={productionMode} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${productionMode ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+              <Factory className="h-4 w-4" /> Sản xuất lô mới
+            </button>
+          </div>
+        )}
 
         {success && (
           <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
@@ -359,6 +367,19 @@ function ProductionBatchForm({ onError, onSuccess }: { onError: (message: string
   const [quantity, setQuantity] = useState('');
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [batches, setBatches] = useState<SupplierProductionBatch[]>([]);
+  const [loadingBatches, setLoadingBatches] = useState(!MOCK_MODE);
+  const [batchRefreshKey, setBatchRefreshKey] = useState(0);
+
+  useEffect(() => {
+    if (MOCK_MODE) return;
+    let cancelled = false;
+    inventoryService.getSupplierProductionBatches()
+      .then((rows) => { if (!cancelled) setBatches(rows); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setLoadingBatches(false); });
+    return () => { cancelled = true; };
+  }, [batchRefreshKey]);
 
   useEffect(() => {
     const term = query.trim();
@@ -394,6 +415,7 @@ function ProductionBatchForm({ onError, onSuccess }: { onError: (message: string
       setSelected(null);
       setQuery('');
       setQuantity('');
+      setBatchRefreshKey((prev) => prev + 1);
     } catch (reason) {
       onError(getSubmitErrorMessage(reason));
     } finally {
@@ -440,6 +462,40 @@ function ProductionBatchForm({ onError, onSuccess }: { onError: (message: string
           <Factory className="h-4 w-4" /> {submitting ? 'Đang ghi nhận…' : 'Ghi nhận lô sản xuất'}
         </button>
       </div>
+
+      <section className="border-t border-slate-100 pt-5">
+        <h3 className="text-sm font-bold text-slate-900">Lịch sử lô sản xuất gần đây</h3>
+        {loadingBatches ? (
+          <p className="mt-2 text-xs text-slate-500">Đang tải lịch sử lô sản xuất…</p>
+        ) : batches.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">Chưa có lô sản xuất nào được ghi nhận.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                  <th className="px-3 py-2.5">Sản phẩm</th>
+                  <th className="px-3 py-2.5 text-right">Số lượng</th>
+                  <th className="px-3 py-2.5 text-right">Thời gian ghi nhận</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {batches.slice(0, 10).map((batch) => (
+                  <tr key={batch.id}>
+                    <td className="px-3 py-2.5 font-medium text-slate-800">{batch.product_name}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold text-emerald-700 tabular-nums">
+                      +{batch.quantity.toLocaleString('vi-VN')}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-slate-500 tabular-nums">
+                      {new Date(batch.produced_at).toLocaleString('vi-VN')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </form>
   );
 }
