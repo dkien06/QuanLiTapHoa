@@ -11,6 +11,9 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ activeMenu, user }) => {
   const getTitle = () => {
+    if (activeMenu === 'SETTINGS') {
+      return 'Cài Đặt & Thông Tin Cá Nhân';
+    }
     if (user?.storeType === 'SUPPLIER') {
       if (activeMenu === 'SUPPLIER_ORDERS') return 'Đơn hàng cần giao';
       if (activeMenu === 'NEW_PRODUCT') return 'Tạo mặt hàng mới';

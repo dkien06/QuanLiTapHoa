@@ -212,6 +212,7 @@ export const authService = {
           store_type: 'GROCERY' | 'SUPPLIER';
           phone: string | null;
           address: string | null;
+          default_low_stock_threshold?: number;
         };
       }
 
@@ -227,7 +228,9 @@ export const authService = {
         storeId: data.store_id,
         storeType: data.store?.store_type || 'GROCERY',
         storeName: data.store?.name || 'Cửa hàng',
+        storePhone: data.store?.phone || '',
         storeAddress: data.store?.address || '',
+        defaultLowStockThreshold: data.store?.default_low_stock_threshold ?? 30,
         createdAt: data.created_at,
       };
 
@@ -262,6 +265,24 @@ export const authService = {
     } catch {
       return null;
     }
+  },
+
+  setStoredUser(user: User): User {
+    localStorage.setItem('user', JSON.stringify(user));
+    return user;
+  },
+
+  syncStoredUser(updates: Partial<User>): User | null {
+    const current = this.getStoredUser();
+    if (!current) {
+      return null;
+    }
+    const nextUser: User = {
+      ...current,
+      ...updates,
+    };
+    localStorage.setItem('user', JSON.stringify(nextUser));
+    return nextUser;
   },
 
   handleAuthError(error: unknown): AuthError {
