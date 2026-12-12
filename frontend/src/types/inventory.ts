@@ -6,6 +6,9 @@ export interface InventoryProduct {
   name: string;
   unit: string;
   categoryName: string;
+  systemCategoryName?: string | null;
+  categoryId?: string | null;
+  imageUrl?: string | null;
   stockQuantity: number;
   costPrice: number; // Giá vốn nhập hàng (VND)
   sellingPrice: number; // Giá bán lẻ niêm yết (VND)
@@ -16,8 +19,12 @@ export interface InventoryProduct {
 
 export interface UpdateProductPayload {
   sellingPrice: number;
+  costPrice?: number;
   minStockAlert: number;
+  categoryId?: string | null;
 }
+
+export interface StoreCategory { id: string; name: string; productCount: number }
 
 export interface InventoryFilterParams {
   keyword: string;

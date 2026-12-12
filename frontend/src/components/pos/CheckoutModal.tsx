@@ -23,6 +23,8 @@ interface CheckoutModalProps {
   finalTotal: number;
   itemCount: number;
   totalQuantity: number;
+  allowTransfer?: boolean;
+  errorMessage?: string | null;
   onConfirmPayment: (paymentData: {
     paymentMethod: PaymentMethod;
     customerPaid: number;
@@ -41,6 +43,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   totalQuantity,
   onConfirmPayment,
   isProcessing = false,
+  allowTransfer = true,
+  errorMessage = null,
 }) => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [customerPaidInput, setCustomerPaidInput] = useState<string>('');
@@ -72,8 +76,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const changeAmount = Math.max(0, customerPaid - finalTotal);
   const underpaidAmount = Math.max(0, finalTotal - customerPaid);
 
-  const bankConfig: BankConfig = DEFAULT_BANK_CONFIG;
-  const vietQrUrl = generateVietQRUrl(bankConfig, finalTotal, orderCode);
+  const bankConfig: BankConfig | undefined = allowTransfer ? DEFAULT_BANK_CONFIG : undefined;
+  const vietQrUrl = bankConfig ? generateVietQRUrl(bankConfig, finalTotal, orderCode) : '';
 
   // Danh sách các phím chọn nhanh tiền mặt (đầy đủ các mệnh giá phổ biến của Việt Nam)
   const quickCashOptions = [
@@ -105,7 +109,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         customerPaid,
         changeAmount,
       });
-    } else {
+    } else if (bankConfig) {
       // Chuyển khoản QR
       onConfirmPayment({
         paymentMethod: 'TRANSFER',
@@ -180,7 +184,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
               Phương Thức Thanh Toán
             </label>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className={`grid ${allowTransfer ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5`}>
               {/* Nút Tiền mặt */}
               <button
                 type="button"
@@ -205,7 +209,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </button>
 
               {/* Nút Chuyển khoản QR */}
-              <button
+              {allowTransfer ? (
+                <button
                 type="button"
                 onClick={() => setPaymentMethod('TRANSFER')}
                 className={`py-2.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer border-2 ${
@@ -224,9 +229,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <QrCode className="w-4 h-4" />
                 </div>
                 <span>VIETQR / CHUYỂN KHOẢN</span>
-              </button>
+                </button>
+              ) : null}
             </div>
           </div>
+
+          {errorMessage && (
+            <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           {/* TAB 1: TIỀN MẶT */}
           {paymentMethod === 'CASH' && (
@@ -329,7 +342,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <span className="flex items-center gap-1">
                         <Building2 className="w-3.5 h-3.5 text-blue-500" /> Ngân hàng:
                       </span>
-                      <strong className="text-slate-900">{bankConfig.bankName}</strong>
+                      <strong className="text-slate-900">{bankConfig?.bankName}</strong>
                     </div>
 
                     <div className="flex items-center justify-between">
@@ -338,11 +351,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       </span>
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono font-bold text-slate-950 text-xs">
-                          {bankConfig.accountNo}
+                          {bankConfig?.accountNo}
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleCopy(bankConfig.accountNo, 'accNo')}
+                          onClick={() => bankConfig && handleCopy(bankConfig.accountNo, 'accNo')}
                           className="p-1 hover:bg-slate-100 rounded text-slate-600 transition cursor-pointer"
                           title="Sao chép số TK"
                         >
@@ -359,7 +372,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <span className="flex items-center gap-1 text-slate-500">
                         <User className="w-3.5 h-3.5 text-blue-500" /> Chủ TK:
                       </span>
-                      <span className="font-semibold text-slate-900">{bankConfig.accountName}</span>
+                      <span className="font-semibold text-slate-900">{bankConfig?.accountName}</span>
                     </div>
 
                     <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">

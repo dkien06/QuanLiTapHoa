@@ -1,6 +1,6 @@
 # DANH SÁCH NHIỆM VỤ FRONTEND (FRONTEND TASK BREAKDOWN)
 
-> **Cập nhật ngày:** 05/10/2026  
+> **Cập nhật ngày:** 04/12/2026
 > **Công nghệ:** React 19 + TypeScript + Vite + Tailwind CSS v4 + Lucide React + React Router v7  
 > **Mục tiêu:** Xây dựng trọn vẹn giao diện và luồng tương tác người dùng cho cả 2 vai trò: **Chủ tiệm tạp hoá** (`GROCERY_OWNER`) và **Nhà cung cấp / Xưởng** (`SUPPLIER_OWNER`).
 
@@ -10,13 +10,15 @@
 
 | Phân hệ / Module | Tiến độ | Tình trạng chi tiết |
 | :--- | :---: | :--- |
-| **Module 0: Auth & Phân quyền** | 90% | Đã hoàn thiện giao diện Đăng nhập, Đăng ký (2 role), AuthLayout, ProtectedRoute và Mock AuthService. |
-| **Dashboard Tổng quan** | 40% | Đã có Header, Sidebar, các Card thống kê và biểu đồ mẫu (Mock static data). Chưa có switch view theo Role. |
+| **Module 0: Auth & Phân quyền** | 90% | Auth/ProtectedRoute và điều hướng theo vai trò đã có; xác thực vẫn còn dùng mock. |
+| **Dashboard Tổng quan** | 60% | Dashboard nhà cung cấp và dịch vụ dashboard/analytics đã được nối; cần xác nhận dữ liệu thực và hoàn thiện giao diện báo cáo. |
 | **Module 1: Bán hàng tại quầy (POS)** | 0% | Đang là Placeholder (`PosPlaceholder.tsx`). Chưa có luồng quét mã và giỏ hàng. |
-| **Module 2: Quản lý Kho & Nhập hàng** | 0% | Đang là Placeholder (`InventoryPlaceholder.tsx`). Chưa có giao diện kho và đơn nhập. |
-| **Module 3: Cung cấp / Xưởng (Supplier)** | 0% | Chưa có giao diện cho vai trò Xưởng (quản lý kho xưởng, duyệt đơn B2B). |
-| **Module 4: Báo cáo & Lịch sử giao dịch** | 10% | Mới có card KPI sơ bộ trên dashboard, chưa có lịch sử hoá đơn chi tiết và biểu đồ lọc theo ngày. |
-| **Notification & Profile** | 10% | Header có chuông thông báo tĩnh, chưa có popover xem thông báo biến động kho/đơn. |
+| **Module 2: Quản lý Kho & Nhập hàng** | 80% | Trang tồn kho, nhập thủ công, tạo/theo dõi đơn mua B2B đã có; cần rà soát luồng và hoàn thiện các trường hợp biên. |
+| **Module 3: Cung cấp / Xưởng (Supplier)** | 75% | Có dashboard, quản lý sản phẩm/tồn kho, đơn hàng và ghi nhận lô sản xuất; cần rà soát nghiệp vụ và tích hợp. |
+| **Module 4: Báo cáo & Lịch sử giao dịch** | 25% | API và kiểu dữ liệu analytics được cập nhật; màn hình lịch sử hóa đơn chi tiết chưa có. |
+| **Notification & Profile** | 10% | Schema thông báo có sẵn; giao diện trung tâm thông báo chưa được triển khai đầy đủ. |
+
+> Trạng thái phản ánh mã hiện có trong branch tại ngày cập nhật; các phần trăm là ước lượng. Các thay đổi CSDL hiện tại gồm ghi chú/lý do hủy đơn, bỏ `unit_cost` khỏi chi tiết bán hàng và thêm bảng lô sản xuất nhà cung cấp.
 
 ---
 
@@ -24,7 +26,7 @@
 
 ### GIAI ĐOẠN 1: BÁN HÀNG TẠI QUẦY & QUẢN LÝ KHO TẠP HOÁ (CORE GROCERY)
 
-#### 🔹 Task FE-01: Giao diện POS - Ô quét mã vạch & Quản lý giỏ hàng bán lẻ
+#### 🔹 Task FE-01: Giao diện POS - Ô quét mã vạch & Quản lý giỏ hàng bán lẻ — Chưa triển khai
 * **Module:** Module 1 (Bán hàng & Ghi nhận hoá đơn)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -48,7 +50,7 @@
 
 ---
 
-#### 🔹 Task FE-02: Modal Thanh toán & In/Xem hoá đơn bán lẻ điện tử
+#### 🔹 Task FE-02: Modal Thanh toán & In/Xem hoá đơn bán lẻ điện tử — Chưa triển khai
 * **Module:** Module 1 (Bán hàng & Ghi nhận hoá đơn)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -67,7 +69,7 @@
 
 ---
 
-#### 🔹 Task FE-03: Màn hình Quản lý tồn kho tạp hoá & Cảnh báo hết hàng
+#### 🔹 Task FE-03: Màn hình Quản lý tồn kho tạp hoá & Cảnh báo hết hàng — Đã triển khai cơ bản
 * **Module:** Module 2.1 (Kiểm tra & Quản lý kho tại quầy)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -92,7 +94,7 @@
 
 ### GIAI ĐOẠN 2: QUY TRÌNH NHẬP HÀNG & PHÂN HỆ XƯỞNG CUNG CẤP (B2B SUPPLY CHAIN)
 
-#### 🔹 Task FE-04: Modal Tạo đơn nhập hàng (Đơn B2B xưởng & Nhập hàng thủ công)
+#### 🔹 Task FE-04: Modal Tạo đơn nhập hàng (Đơn B2B xưởng & Nhập hàng thủ công) — Đã triển khai cơ bản
 * **Module:** Module 2.2 (Tạo đơn nhập hàng)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -117,7 +119,7 @@
 
 ---
 
-#### 🔹 Task FE-05: Màn hình Theo dõi đơn nhập hàng & Xác nhận nhận hàng
+#### 🔹 Task FE-05: Màn hình Theo dõi đơn nhập hàng & Xác nhận nhận hàng — Đã triển khai cơ bản
 * **Module:** Module 2.3 (Theo dõi đơn nhập & Xác nhận nhận hàng)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -136,7 +138,7 @@
 
 ---
 
-#### 🔹 Task FE-06: Màn hình Quản lý & Điều chỉnh tồn kho Xưởng (Dành cho Nhà cung cấp)
+#### 🔹 Task FE-06: Màn hình Quản lý & Điều chỉnh tồn kho Xưởng (Dành cho Nhà cung cấp) — Đã triển khai cơ bản
 * **Module:** Module 3.1 (Kiểm tra & Cập nhật kho thủ công phía Xưởng)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -148,17 +150,17 @@
     * Validate không cho phép tồn kho âm.
   * Tab / Drawer xem lịch sử các lần điều chỉnh số lượng gần nhất.
 * **Files/Components cần tạo:**
-  * `frontend/src/pages/supplier/SupplierInventoryPage.tsx`
+  * Quản lý tồn kho được tích hợp trong trang dashboard nhà cung cấp; trang `SupplierInventoryPage.tsx` cũ đã bị xóa.
   * `frontend/src/components/supplier/SupplierInventoryTable.tsx`
   * `frontend/src/components/supplier/StockAdjustmentModal.tsx`
-  * `frontend/src/services/supplierService.ts`
+  * `frontend/src/services/supplierPortalService.ts`
 * **Tiêu chí hoàn thành (DoD):**
   * Giao diện xưởng phân biệt rõ ràng với tiệm tạp hoá.
   * Chỉnh sửa số lượng kho xưởng thành công và hiển thị lịch sử ghi nhận lý do.
 
 ---
 
-#### 🔹 Task FE-07: Màn hình Xử lý đơn đặt hàng B2B & Điều phối vận chuyển phía Xưởng
+#### 🔹 Task FE-07: Màn hình Xử lý đơn đặt hàng B2B & Điều phối vận chuyển phía Xưởng — Đã triển khai cơ bản
 * **Module:** Module 3.2 & 3.3 (Tiếp nhận đơn, duyệt đơn & Cập nhật trạng thái đơn xuất)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -185,7 +187,7 @@
 
 ### GIAI ĐOẠN 3: BÁO CÁO DOANH THU, THÔNG BÁO & HOÀN THIỆN HỆ THỐNG
 
-#### 🔹 Task FE-08: Màn hình Lịch sử hoá đơn bán lẻ & Chi tiết giao dịch
+#### 🔹 Task FE-08: Màn hình Lịch sử hoá đơn bán lẻ & Chi tiết giao dịch — Chưa triển khai
 * **Module:** Module 4 (Báo cáo & Lịch sử giao dịch)
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -205,7 +207,7 @@
 
 ---
 
-#### 🔹 Task FE-09: Hoàn thiện Dashboard Thống kê & Biểu đồ doanh thu
+#### 🔹 Task FE-09: Hoàn thiện Dashboard Thống kê & Biểu đồ doanh thu — Đang triển khai
 * **Module:** Module 4 (Báo cáo & Lịch sử giao dịch) & Hoàn thiện Dashboard
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -227,7 +229,7 @@
 
 ---
 
-#### 🔹 Task FE-10: Trung tâm Thông báo (Notifications) & Điều hướng phân quyền đa vai trò
+#### 🔹 Task FE-10: Trung tâm Thông báo (Notifications) & Điều hướng phân quyền đa vai trò — Đang triển khai
 * **Module:** Module 0 (Phân quyền) & Header Notifications
 * **Người thực hiện đề xuất:** 1 Dev Frontend
 * **Mô tả công việc:**
@@ -249,4 +251,10 @@
 * **Tiêu chí hoàn thành (DoD):**
   * Click chuông mở dropdown hiển thị danh sách thông báo, bấm đọc cập nhật badge.
   * Đăng nhập với tài khoản Tiệm tạp hóa hoặc Xưởng sẽ hiển thị đúng các menu chức năng tương ứng của vai trò đó.
+
+#### 🔹 Task FE-11: Trang ghi nhận lô sản xuất nhà cung cấp — Đã có trang, cần hoàn thiện/rà soát
+* **Module:** Module 3 (Quản lý sản xuất của nhà cung cấp)
+* **Mô tả công việc:** Ghi nhận sản phẩm, số lượng, giá thành và thời điểm sản xuất; hiển thị lịch sử lô theo nhà cung cấp/sản phẩm.
+* **Files hiện có:** `frontend/src/pages/supplier/SupplierProductionPage.tsx`, `backend/app/routers/supplier_production.py`, `backend/app/services/supplier_product.py`, `backend/app/models/supplier_production.py`.
+* **CSDL:** Bảng `supplier_production_batches` được tạo trong schema và migration 03.
 

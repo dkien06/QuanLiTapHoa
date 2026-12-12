@@ -11,6 +11,7 @@ export interface User {
   storeType: StoreType;
   storeName: string;
   storeAddress: string;
+  supplierCompanyId?: string;
   createdAt?: string;
 }
 

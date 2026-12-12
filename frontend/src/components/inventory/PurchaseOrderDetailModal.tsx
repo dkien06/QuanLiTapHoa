@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
+import { MOCK_MODE } from '../../mock/mockConfig';
 import {
   X,
   Building2,
@@ -49,9 +50,11 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
   if (!isOpen || !order) return null;
 
   // Lấy thêm thông tin xưởng nếu có supplierId
-  const supplierInfo = order.supplierId
+  const supplierInfo = MOCK_MODE && order.supplierId
     ? purchaseOrderService.getSupplierById(order.supplierId)
     : null;
+  const supplierPhone = supplierInfo?.phone || order.supplierPhone;
+  const supplierAddress = supplierInfo?.address || order.supplierAddress;
 
   const totalQuantity = order.items.reduce((sum, i) => sum + i.quantity, 0);
 
@@ -71,7 +74,7 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-300">
             <span className="w-2 h-2 rounded-full bg-blue-500" />
             <FileText className="w-3.5 h-3.5" />
-            <span>Xưởng đã duyệt</span>
+            <span>Cần lấy hàng</span>
           </span>
         );
       case 'SHIPPING':
@@ -101,8 +104,7 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
     }
   };
 
-  const isEligibleToReceive =
-    order.status === 'SHIPPING' || order.status === 'CONFIRMED';
+  const isEligibleToReceive = order.status === 'SHIPPING';
 
   const handleConfirmReceiveSubmit = () => {
     onConfirmReceived(order.id);
@@ -194,16 +196,16 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
             </h3>
             <div className="space-y-1">
               <p className="text-sm font-bold text-slate-900">{order.supplierName}</p>
-              {supplierInfo && (
+              {(supplierPhone || supplierAddress) && (
                 <div className="text-xs text-slate-600 space-y-0.5 pt-1">
-                  <p>
+                  {supplierPhone && <p>
                     <span className="text-slate-400">Số điện thoại: </span>
-                    <strong className="font-mono">{supplierInfo.phone}</strong>
-                  </p>
-                  <p>
+                    <strong className="font-mono">{supplierPhone}</strong>
+                  </p>}
+                  {supplierAddress && <p>
                     <span className="text-slate-400">Kho xuất hàng: </span>
-                    <span>{supplierInfo.address}</span>
-                  </p>
+                    <span>{supplierAddress}</span>
+                  </p>}
                 </div>
               )}
               {order.note && (

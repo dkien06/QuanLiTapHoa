@@ -5,6 +5,8 @@
 * **Cơ chế định danh:** Chuẩn **UUID v4** (`gen_random_uuid()`) cho toàn bộ bảng.
 * **Nguyên tắc bảo vệ dữ liệu:** Áp dụng ràng buộc toàn vẹn đa tầng (Composite Foreign Keys, Check Constraints, Partial Unique Indexes).
 
+> **Nguồn đối chiếu:** `backend/app/core/grocery_supplier_schema.sql` là schema khởi tạo hiện tại. Các thay đổi nâng cấp được ghi trong `backend/app/core/migrations/`. Cập nhật tài liệu này cùng các file SQL đó.
+
 ---
 
 ## 📑 Danh sách Kiểu ENUM (Custom Types)
@@ -126,14 +128,15 @@ Chủ tiệm gửi yêu cầu đề xuất ánh xạ danh mục nội bộ (`sto
 ## 7. Bảng `products` (Master Data sản phẩm dùng chung)
 Kho sản phẩm dùng chung toàn sàn, định danh duy nhất qua mã vạch (Barcode) chuẩn GS1/EAN.
 
-| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Khóa chính |
-| `barcode` | VARCHAR(50) | UNIQUE, NOT NULL | Mã vạch tra cứu sản phẩm |
+| Tên cột         | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú         |
+|:----------------| :--- | :--- |:--------------------------|
+| `id`            | UUID | PK, DEFAULT `gen_random_uuid()` | Khóa chính                |
+| `barcode`       | VARCHAR(50) | UNIQUE, NOT NULL | Mã vạch tra cứu sản phẩm  |
 | `original_name` | VARCHAR(255) | NOT NULL | Tên chuẩn từ nhà sản xuất |
-| `image_url` | TEXT | NULL | Đường dẫn ảnh sản phẩm |
-| `description` | TEXT | NULL | Thông tin mô tả chi tiết |
-| `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo sản phẩm |
+| `image_url`     | TEXT | NULL | Đường dẫn ảnh sản phẩm    |
+| `category_id`   | UUID | FK -> `categories(id)`, NULL | Danh mục chuẩn của sản phẩm |
+| `description`   | TEXT | NULL | Thông tin mô tả chi tiết  |
+| `created_at`    | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo sản phẩm    |
 
 ---
 
@@ -174,6 +177,8 @@ Theo dõi hợp đồng đặt hàng từ tiệm tạp hóa gửi tới nhà cun
 | `created_by` | UUID | NOT NULL | User tạo đơn |
 | `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo đơn |
 | `received_at` | TIMESTAMPTZ | NULL | Thời điểm tiệm tạp hóa nhận hàng và nhập kho |
+| `note` | TEXT | NULL | Ghi chú kèm đơn đặt hàng |
+| `cancellation_reason` | TEXT | NULL | Lý do nhà cung cấp hủy đơn |
 
 * **Ràng buộc & Chỉ mục:**
   * `CONSTRAINT ck_purchase_different_stores CHECK (grocery_store_id <> supplier_store_id)`: Cơ sở không thể tự đặt hàng từ chính mình.
@@ -199,14 +204,15 @@ Theo dõi hợp đồng đặt hàng từ tiệm tạp hóa gửi tới nhà cun
 Lưu giao dịch bán hàng trực tiếp tại quầy tiệm tạp hóa.
 
 ### `sales_orders`
-| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
-| :--- | :--- | :--- | :--- |
-| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Mã hóa đơn POS |
-| `store_id` | UUID | FK -> `stores(id)`, NOT NULL | Cửa hàng thực hiện giao dịch |
-| `cashier_id` | UUID | NOT NULL | Thu ngân lập hóa đơn |
-| `total_amount` | NUMERIC(14, 2) | NOT NULL, CHECK (`total_amount >= 0`) | Tổng số tiền khách thanh toán |
-| `payment_method` | `payment_method`| NOT NULL, DEFAULT `'CASH'` | Hình thức: `'CASH'` (Tiền mặt) hoặc `'TRANSFER'` (Chuyển khoản) |
-| `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm hoàn tất hóa đơn |
+| Tên cột           | Kiểu dữ liệu | Ràng buộc                                | Ý nghĩa / Ghi chú                                               |
+|:------------------| :--- |:-----------------------------------------|:----------------------------------------------------------------|
+| `id`              | UUID | PK, DEFAULT `gen_random_uuid()`          | Mã hóa đơn POS                                                  |
+| `store_id`        | UUID | FK -> `stores(id)`, NOT NULL             | Cửa hàng thực hiện giao dịch                                    |
+| `cashier_id`      | UUID | NOT NULL                                 | Thu ngân lập hóa đơn                                            |
+| `total_amount`    | NUMERIC(14, 2) | NOT NULL, CHECK (`total_amount >= 0`)    | Tổng số tiền khách thanh toán                                   |
+| `discount_amount` | NUMERIC(14, 2) | NOT NULL, CHECK (`discount_amount >= 0`) | Tổng số tiền giảm giá                                           |
+| `payment_method`  | `payment_method`| NOT NULL, DEFAULT `'CASH'`               | Hình thức: `'CASH'` (Tiền mặt) hoặc `'TRANSFER'` (Chuyển khoản) |
+| `created_at`      | TIMESTAMPTZ | NOT NULL, DEFAULT `now()`                | Thời điểm hoàn tất hóa đơn                                      |
 
 * **Ràng buộc:**
   * `CONSTRAINT fk_sale_cashier_same_store FOREIGN KEY (store_id, cashier_id) REFERENCES users(store_id, id)`: Thu ngân phải thuộc biên chế của chính tiệm bán lẻ.
@@ -220,14 +226,49 @@ Lưu giao dịch bán hàng trực tiếp tại quầy tiệm tạp hóa.
 | `product_id` | UUID | FK -> `products(id)`, NOT NULL | Sản phẩm bán |
 | `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng bán ra |
 | `unit_price` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_price >= 0`) | Giá bán tại thời điểm quét đơn |
-| `unit_cost` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_cost >= 0`) | Snapshot giá vốn tại thời điểm bán (để tính lãi gộp tức thì) |
 
 * **Ràng buộc:**
   * `CONSTRAINT uq_sales_item_product UNIQUE (sales_order_id, product_id)`: Không lặp sản phẩm trong hóa đơn.
 
+> `unit_cost` đã được loại bỏ khỏi `sales_order_items` trong migration 03. Giá vốn hiện được quản lý ở tồn kho và dữ liệu sản xuất.
+
 ---
 
-## 11. Bảng `notifications` (Hệ thống Thông báo)
+## 11. Bảng `supplier_production_batches` (Lô sản xuất của nhà cung cấp)
+Ghi nhận các lần nhà cung cấp sản xuất hoặc nhập thêm sản phẩm để theo dõi số lượng và giá thành sản xuất.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
+| :--- | :--- | :--- | :--- |
+| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Khóa chính lô sản xuất |
+| `supplier_store_id` | UUID | FK -> `stores(id)`, NOT NULL | Nhà cung cấp ghi nhận lô |
+| `product_id` | UUID | FK -> `products(id)`, NOT NULL | Sản phẩm được sản xuất |
+| `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng thành phẩm |
+| `unit_production_cost` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_production_cost >= 0`) | Giá thành sản xuất trên mỗi đơn vị |
+| `produced_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm sản xuất |
+| `recorded_by` | UUID | FK -> `users(id)`, NOT NULL | Người ghi nhận lô |
+| `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo bản ghi |
+
+* **Chỉ mục:** `idx_supplier_production_store_produced` theo nhà cung cấp và thời điểm sản xuất; `idx_supplier_production_product_produced` theo sản phẩm và thời điểm sản xuất.
+
+## 12. Bảng `manual_purchase_receipts` (Phiếu nhập hàng thủ công)
+Lưu riêng từng lần nhập ngoài/B2B thủ công để báo cáo tiền nhập theo ngày nhận; lịch sử giá vốn không bị mất khi giá vốn hiện tại trong kho được cập nhật.
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |
+| :--- | :--- | :--- | :--- |
+| `id` | UUID | PK, DEFAULT `gen_random_uuid()` | Mã phiếu nhập |
+| `store_id` | UUID | FK -> `stores(id)`, NOT NULL | Cửa hàng nhận hàng |
+| `product_id` | UUID | FK -> `products(id)`, NOT NULL | Sản phẩm nhập |
+| `supplier_name` | VARCHAR(150) | NOT NULL | Nhà cung cấp/nguồn nhập |
+| `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng nhập lần này |
+| `unit_cost` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_cost >= 0`) | Giá nhập mỗi đơn vị tại thời điểm này |
+| `total_amount` | NUMERIC(14, 2) | NOT NULL, CHECK (`total_amount >= 0`) | Tổng tiền lần nhập (`quantity × unit_cost`) |
+| `recorded_by` | UUID | FK phức hợp -> `users(store_id, id)`, NOT NULL | Người ghi nhận thuộc cửa hàng nhận hàng |
+| `received_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm ghi nhận nhập hàng |
+| `note` | TEXT | NULL | Ghi chú phiếu nhập |
+
+* **Chỉ mục:** `idx_manual_receipts_store_received` theo cửa hàng và thời điểm nhận.
+
+## 13. Bảng `notifications` (Hệ thống Thông báo)
 Lưu thông báo gửi cho người dùng về trạng thái đơn nhập hoặc cảnh báo tồn kho thấp.
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa / Ghi chú |

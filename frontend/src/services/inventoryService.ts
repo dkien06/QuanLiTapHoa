@@ -4,10 +4,158 @@ import type {
   UpdateProductPayload,
   InventoryFilterParams,
   InventoryStats,
+  StoreCategory,
 } from '../types/inventory';
-import { MOCK_PRODUCTS } from './posService';
+import api from './api';
+import { MOCK_ACTIVE_PRODUCTS as MOCK_PRODUCTS } from '../mock/mockProducts';
+import { MOCK_MODE, requireMockMode } from '../mock/mockConfig';
+import { MOCK_DEFAULT_PRODUCT_CATEGORY, MOCK_DEFAULT_STOCK_ALERT, MOCK_IMPORTED_PRODUCT_CATEGORY, MOCK_STOCK_ALERTS } from '../mock/mockInventory';
+import type { SupplierCatalogItem } from './supplierPortalService';
+
+const resolveProductImageUrl = (imageUrl: string | null): string | null => {
+  if (!imageUrl) return null;
+  try {
+    return new URL(imageUrl, api.defaults.baseURL).toString();
+  } catch {
+    return imageUrl;
+  }
+};
+
+export interface SupplierInventoryStats {
+  totalProducts: number;
+  totalStockQuantity: number;
+  lowStockCount: number;
+  criticalCount: number;
+  totalCostValue: number;
+  totalRetailValue: number;
+}
+
+export interface SupplierProductionBatch {
+  id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  unit_production_cost: number | string;
+  produced_at: string;
+}
+
+interface SupplierCatalogApiItem {
+  product_id: string;
+  barcode: string;
+  name: string;
+  category_name: string;
+  store_category_id: string | null;
+  store_category_name: string | null;
+  image_url: string | null;
+  wholesale_price: number | string;
+  production_cost: number | string;
+  min_stock_alert: number;
+  stock_quantity: number;
+}
+
+interface UnifiedInventoryApiItem {
+  product_id: string;
+  barcode: string;
+  name: string;
+  unit: string | null;
+  category_name: string | null;
+  category_id: string | null;
+  system_category_name: string | null;
+  image_url: string | null;
+  stock_quantity: number;
+  cost_price: number | string;
+  selling_price: number | string;
+  min_stock_alert: number;
+}
+
+interface UnifiedInventoryApiResponse {
+  items: UnifiedInventoryApiItem[];
+  total_pages: number;
+  stats: {
+    total_products: number;
+    total_stock_quantity: number;
+    low_stock_count: number;
+    critical_count: number;
+    total_cost_value: number | string;
+    total_retail_value: number | string;
+  };
+}
+
+const mapSupplierCatalogItem = (item: SupplierCatalogApiItem): SupplierCatalogItem => ({
+  productId: item.product_id,
+  barcode: item.barcode,
+  name: item.name,
+  unit: 'sản phẩm',
+  wholesalePrice: Number(item.wholesale_price),
+  productionCost: Number(item.production_cost),
+  minStockAlert: item.min_stock_alert,
+  minOrderQuantity: 1,
+  categoryName: item.category_name,
+  storeCategoryId: item.store_category_id,
+  storeCategoryName: item.store_category_name,
+  imageUrl: resolveProductImageUrl(item.image_url),
+  availableQuantity: item.stock_quantity,
+});
+
+const mapUnifiedSupplierItem = (item: UnifiedInventoryApiItem): SupplierCatalogItem => ({
+  productId: item.product_id,
+  barcode: item.barcode,
+  name: item.name,
+  unit: item.unit || 'sản phẩm',
+  wholesalePrice: Number(item.selling_price),
+  productionCost: Number(item.cost_price),
+  minStockAlert: item.min_stock_alert,
+  minOrderQuantity: 1,
+  categoryName: item.system_category_name || 'Chưa phân loại',
+  storeCategoryId: item.category_id,
+  storeCategoryName: item.category_name,
+  imageUrl: resolveProductImageUrl(item.image_url),
+  availableQuantity: item.stock_quantity,
+});
+
+interface InventoryListApiResponse {
+  items: Array<{
+    product_id: string;
+    barcode: string;
+    name: string;
+    unit: string | null;
+    category_name: string | null;
+    category_id: string | null;
+    image_url: string | null;
+    stock_quantity: number;
+    cost_price: number | string;
+    selling_price: number | string;
+    min_stock_alert: number;
+    status: StockStatusLevel;
+    updated_at: string;
+  }>;
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+  categories: string[];
+  stats: {
+    total_products: number;
+    total_stock_quantity: number;
+    low_stock_count: number;
+    critical_count: number;
+    total_cost_value: number | string;
+    total_retail_value: number | string;
+  };
+}
+
+export interface InventoryPageData {
+  products: InventoryProduct[];
+  total: number;
+  totalPages: number;
+  stats: InventoryStats;
+  categories: string[];
+}
+
+type InventoryItemApiResponse = InventoryListApiResponse['items'][number];
 
 const STORAGE_KEY = 'inventory_products_store';
+const CATEGORY_STORAGE_KEY = 'inventory_categories_store';
 
 // Hàm xác định trạng thái tồn kho theo 3 mức chuẩn
 export const determineStockStatus = (
@@ -36,23 +184,15 @@ export const normalizeVietnamese = (str: string): string => {
 
 // Khởi tạo dữ liệu mẫu phong phú kế thừa từ posService và bổ sung ngưỡng cảnh báo
 const createInitialProducts = (): InventoryProduct[] => {
-  const customAlerts: Record<string, number> = {
-    'prod-008': 5, // Kẹo Cool Air: tồn 3, min 5 -> CRITICAL (Đỏ)
-    'prod-009': 5, // Nước xả Comfort: tồn 1, min 5 -> CRITICAL (Đỏ)
-    'prod-010': 10, // Xà phòng Lifebuoy: tồn 0, min 10 -> CRITICAL (Đỏ / Hết hàng)
-    'prod-006': 5, // Nước mắm Nam Ngư: tồn 10, min 5 -> LOW (Vàng)
-    'prod-005': 10, // Dầu ăn Tường An: tồn 15, min 10 -> NORMAL (Xanh)
-  };
-
   return MOCK_PRODUCTS.map((p) => {
-    const minAlert = customAlerts[p.id] ?? 5;
+    const minAlert = MOCK_STOCK_ALERTS[p.id] ?? MOCK_DEFAULT_STOCK_ALERT;
     const status = determineStockStatus(p.stockQuantity, minAlert);
     return {
       id: p.id,
       barcode: p.barcode,
       name: p.name,
-      unit: p.unit,
-      categoryName: p.categoryName || 'Hàng tiêu dùng',
+      unit: 'sản phẩm',
+      categoryName: p.categoryName || MOCK_DEFAULT_PRODUCT_CATEGORY,
       stockQuantity: p.stockQuantity,
       costPrice: p.costPrice || Math.round(p.price * 0.8),
       sellingPrice: p.price,
@@ -64,8 +204,181 @@ const createInitialProducts = (): InventoryProduct[] => {
 };
 
 export const inventoryService = {
+  async searchSupplierInventory(search: string): Promise<SupplierCatalogItem[]> {
+    const { data } = await api.get<{ items: SupplierCatalogApiItem[] }>('/supplier/inventory/search', {
+      params: { search, limit: 10 },
+    });
+    return data.items.map(mapSupplierCatalogItem);
+  },
+
+  async recordSupplierProduction(productId: string, quantity: number): Promise<SupplierCatalogItem> {
+    const { data } = await api.post<SupplierCatalogApiItem>('/supplier/production', {
+      product_id: productId,
+      quantity,
+    });
+    return mapSupplierCatalogItem(data);
+  },
+
+  async getSupplierProductionBatches(): Promise<SupplierProductionBatch[]> {
+    const { data } = await api.get<SupplierProductionBatch[]>('/supplier/production/batches');
+    return data;
+  },
+
+  async getSupplierInventory(): Promise<{ products: SupplierCatalogItem[]; stats: SupplierInventoryStats }> {
+    const { data } = await api.get<UnifiedInventoryApiResponse>('/inventory', { params: { page_size: 100 } });
+    const remainingPages = await Promise.all(Array.from({ length: data.total_pages - 1 }, (_, index) =>
+      api.get<UnifiedInventoryApiResponse>('/inventory', { params: { page: index + 2, page_size: 100 } }),
+    ));
+    return {
+      products: [...data.items, ...remainingPages.flatMap((page) => page.data.items)].map(mapUnifiedSupplierItem),
+      stats: {
+        totalProducts: data.stats.total_products,
+        totalStockQuantity: data.stats.total_stock_quantity,
+        lowStockCount: data.stats.low_stock_count,
+        criticalCount: data.stats.critical_count,
+        totalCostValue: Number(data.stats.total_cost_value),
+        totalRetailValue: Number(data.stats.total_retail_value),
+      },
+    };
+  },
+
+  async updateSupplierInventoryProduct(productId: string, payload: {
+    categoryId: string | null;
+    wholesalePrice: number;
+    productionCost?: number;
+    minStockAlert: number;
+  }): Promise<SupplierCatalogItem> {
+    const { data } = await api.patch<UnifiedInventoryApiItem>(`/inventory/${productId}`, {
+      category_id: payload.categoryId,
+      selling_price: payload.wholesalePrice,
+      ...(payload.productionCost !== undefined ? { cost_price: payload.productionCost } : {}),
+      min_stock_alert: payload.minStockAlert,
+    });
+    return mapUnifiedSupplierItem(data);
+  },
+
+  async adjustSupplierStock(productId: string, quantity: number, mode: 'absolute' | 'delta'): Promise<SupplierCatalogItem> {
+    const { data } = await api.patch<UnifiedInventoryApiItem>(`/inventory/${productId}`, { quantity, mode });
+    return mapUnifiedSupplierItem(data);
+  },
+
+  async saveProduct(id: string, payload: UpdateProductPayload): Promise<InventoryProduct | null> {
+    if (!MOCK_MODE) {
+      const response = await api.patch<InventoryItemApiResponse>(`/inventory/${id}`, {
+        selling_price: payload.sellingPrice,
+        min_stock_alert: payload.minStockAlert,
+        category_id: payload.categoryId ?? null,
+      });
+      const item = response.data;
+      return {
+        id: item.product_id,
+        barcode: item.barcode,
+        name: item.name,
+        unit: 'sản phẩm',
+        categoryName: item.category_name || '',
+        categoryId: item.category_id,
+        imageUrl: resolveProductImageUrl(item.image_url),
+        stockQuantity: item.stock_quantity,
+        costPrice: Number(item.cost_price),
+        sellingPrice: Number(item.selling_price),
+        minStockAlert: item.min_stock_alert,
+        updatedAt: item.updated_at,
+        status: item.status,
+      };
+    }
+    return this.updateProduct(id, payload);
+  },
+
+  async getInventoryPage(params: InventoryFilterParams): Promise<InventoryPageData> {
+    if (!MOCK_MODE) {
+      const response = await api.get<InventoryListApiResponse>('/inventory', {
+        params: {
+          search: params.keyword || undefined,
+          category: params.category === 'ALL' ? undefined : params.category,
+          low_stock_only: params.onlyLowStock,
+          page: params.page,
+          page_size: params.pageSize,
+        },
+      });
+      const data = response.data;
+      return {
+        products: data.items.map((item) => ({
+          id: item.product_id,
+          barcode: item.barcode,
+          name: item.name,
+          unit: 'sản phẩm',
+          categoryName: item.category_name || '',
+          categoryId: item.category_id,
+          imageUrl: resolveProductImageUrl(item.image_url),
+          stockQuantity: item.stock_quantity,
+          costPrice: Number(item.cost_price),
+          sellingPrice: Number(item.selling_price),
+          minStockAlert: item.min_stock_alert,
+          updatedAt: item.updated_at,
+          status: item.status,
+        })),
+        total: data.total,
+        totalPages: data.total_pages,
+        categories: data.categories,
+        stats: {
+          totalProducts: data.stats.total_products,
+          totalStockQuantity: data.stats.total_stock_quantity,
+          lowStockCount: data.stats.low_stock_count,
+          criticalCount: data.stats.critical_count,
+          totalCostValue: Number(data.stats.total_cost_value),
+          totalRetailValue: Number(data.stats.total_retail_value),
+        },
+      };
+    }
+
+    const result = this.getFilteredProducts(params);
+    return {
+      products: result.products,
+      total: result.total,
+      totalPages: result.totalPages,
+      stats: this.getInventoryStats(),
+      categories: this.getCategories(),
+    };
+  },
+
+  async getStoreCategories(): Promise<StoreCategory[]> {
+    if (!MOCK_MODE) {
+      const response = await api.get<{items: Array<{id:string;name:string;product_count:number}>}>('/inventory/categories');
+      return response.data.items.map((item) => ({id:item.id,name:item.name,productCount:item.product_count}));
+    }
+    const names = this.getCategories();
+    return names.map((name) => ({id:name,name,productCount:this.getAllProducts().filter((p) => p.categoryName === name).length}));
+  },
+
+  async createStoreCategory(name: string): Promise<StoreCategory> {
+    if (!MOCK_MODE) {
+      const response = await api.post<{id:string;name:string;product_count:number}>('/inventory/categories',{name});
+      return {id:response.data.id,name:response.data.name,productCount:response.data.product_count};
+    }
+    const clean = name.trim();
+    if (!clean || this.getCategories().some((item) => item.toLowerCase() === clean.toLowerCase())) throw new Error('Tên danh mục trống hoặc đã tồn tại.');
+    localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify([...this.getCategories(), clean]));
+    return {id:clean,name:clean,productCount:0};
+  },
+
+  async renameStoreCategory(id: string, name: string): Promise<void> {
+    if (!MOCK_MODE) { await api.patch(`/inventory/categories/${id}`,{name}); return; }
+    const products = this.getAllProducts();
+    if (products.some((p) => p.categoryName.toLowerCase() === name.trim().toLowerCase() && p.categoryName !== id)) throw new Error('Tên danh mục đã tồn tại.');
+    this.saveProducts(products.map((p) => p.categoryName === id ? {...p,categoryName:name.trim()} : p));
+    localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(this.getCategories().filter((item) => item !== id).concat(name.trim())));
+  },
+
+  async deleteStoreCategory(id: string): Promise<void> {
+    if (!MOCK_MODE) { await api.delete(`/inventory/categories/${id}`); return; }
+    const products = this.getAllProducts();
+    if (products.some((p) => p.categoryName === id)) throw new Error('Không thể xóa danh mục đang có sản phẩm. Hãy gỡ danh mục khỏi sản phẩm trước.');
+    localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(this.getCategories().filter((item) => item !== id)));
+  },
+
   // Lấy toàn bộ danh sách từ localStorage (hoặc nạp mẫu ban đầu)
   getAllProducts(): InventoryProduct[] {
+    requireMockMode('Quản lý kho');
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
@@ -89,6 +402,7 @@ export const inventoryService = {
 
   // Lưu danh sách sản phẩm vào localStorage
   saveProducts(products: InventoryProduct[]): void {
+    requireMockMode('Lưu kho mẫu');
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
     } catch {
@@ -109,6 +423,7 @@ export const inventoryService = {
     products.forEach((p) => {
       if (p.categoryName) categoriesSet.add(p.categoryName);
     });
+    try { (JSON.parse(localStorage.getItem(CATEGORY_STORAGE_KEY) || '[]') as string[]).forEach((name) => categoriesSet.add(name)); } catch { /* ignore invalid mock cache */ }
     return Array.from(categoriesSet);
   },
 
@@ -181,6 +496,7 @@ export const inventoryService = {
       ...existing,
       sellingPrice: newSellingPrice,
       minStockAlert: newMinAlert,
+      categoryName: payload.categoryId === undefined ? existing.categoryName : payload.categoryId || '',
       status: newStatus,
       updatedAt: new Date().toISOString(),
     };
@@ -245,7 +561,7 @@ export const inventoryService = {
       const updated: InventoryProduct = {
         ...existing,
         name: payload.name || existing.name,
-        unit: payload.unit || existing.unit,
+        unit: 'sản phẩm',
         stockQuantity: newStock,
         costPrice: payload.costPrice > 0 ? payload.costPrice : existing.costPrice,
         sellingPrice:
@@ -260,13 +576,13 @@ export const inventoryService = {
       return updated;
     } else {
       // Chưa có trong kho -> Thêm sản phẩm mới vào danh mục
-      const minAlert = 5;
+      const minAlert = MOCK_DEFAULT_STOCK_ALERT;
       const newProduct: InventoryProduct = {
         id: `prod-${Date.now()}`,
         barcode: barcodeTrimmed,
         name: payload.name,
-        unit: payload.unit,
-        categoryName: 'Hàng nhập ngoài',
+        unit: 'sản phẩm',
+        categoryName: MOCK_IMPORTED_PRODUCT_CATEGORY,
         stockQuantity: payload.quantity,
         costPrice: payload.costPrice,
         sellingPrice: payload.sellingPrice || Math.round(payload.costPrice * 1.2),
@@ -282,6 +598,7 @@ export const inventoryService = {
 
   // Khôi phục dữ liệu gốc
   resetToDefault(): InventoryProduct[] {
+    requireMockMode('Khôi phục kho mẫu');
     const initial = createInitialProducts();
     this.saveProducts(initial);
     return initial;

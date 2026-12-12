@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { RegisterCredentials, AuthError } from '../types/auth';
-import { authService } from '../services/authService';
-import { AuthLayout } from '../components/auth/AuthLayout';
-import { RegisterForm } from '../components/auth/RegisterForm';
+import type { RegisterCredentials, AuthError } from '../../types/auth';
+import { authService } from '../../services/authService';
+import { AuthLayout } from '../../components/auth/AuthLayout';
+import { RegisterForm } from '../../components/auth/RegisterForm';
 import { AlertCircle } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {

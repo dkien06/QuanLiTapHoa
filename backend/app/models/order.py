@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import (
-    Integer, Numeric, DateTime, ForeignKey,
+    Integer, Numeric, DateTime, ForeignKey, Text,
     ForeignKeyConstraint, UniqueConstraint, CheckConstraint, Index,
     func, text
 )
@@ -59,6 +59,8 @@ class PurchaseOrder(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     received_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    cancellation_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Relationships
     items: Mapped[List["PurchaseOrderItem"]] = relationship(
@@ -119,6 +121,9 @@ class SalesOrder(Base):
     )
     cashier_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2), default=Decimal("0.00"), server_default=text("0"), nullable=False
+    )
     payment_method: Mapped[PaymentMethod] = mapped_column(
         ENUM(PaymentMethod, name="payment_method", create_type=False),
         default=PaymentMethod.CASH,
@@ -147,7 +152,6 @@ class SalesOrderItem(Base):
         UniqueConstraint("sales_order_id", "product_id", name="uq_sales_item_product"),
         CheckConstraint("quantity > 0", name="ck_sales_item_qty_positive"),
         CheckConstraint("unit_price >= 0", name="ck_sales_item_price_positive"),
-        CheckConstraint("unit_cost >= 0", name="ck_sales_item_cost_positive"),
         Index("idx_sales_order_items_product_id", "product_id"),
     )
 
@@ -162,7 +166,6 @@ class SalesOrderItem(Base):
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
 
     # Relationships
     sales_order: Mapped["SalesOrder"] = relationship(back_populates="items")

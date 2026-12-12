@@ -8,17 +8,18 @@ import type {
   PaymentMethod,
   BankConfig,
   SaleOrderDraft,
-} from '../types/pos';
-import { authService } from '../services/authService';
-import { posService } from '../services/posService';
+} from '../../types/pos';
+import { authService } from '../../services/authService';
+import { posService } from '../../services/posService';
+import { MOCK_DEFAULT_USER, MOCK_MODE } from '../../mock/mockConfig';
 import {
   BarcodeScannerInput,
   type BarcodeScannerInputRef,
-} from '../components/pos/BarcodeScannerInput';
-import { CartTable } from '../components/pos/CartTable';
-import { CartSummary } from '../components/pos/CartSummary';
-import { CheckoutModal } from '../components/pos/CheckoutModal';
-import { ReceiptPreviewModal } from '../components/pos/ReceiptPreviewModal';
+} from '../../components/pos/BarcodeScannerInput';
+import { CartTable } from '../../components/pos/CartTable';
+import { CartSummary } from '../../components/pos/CartSummary';
+import { CheckoutModal } from '../../components/pos/CheckoutModal';
+import { ReceiptPreviewModal } from '../../components/pos/ReceiptPreviewModal';
 import {
   Store,
   Clock,
@@ -37,16 +38,7 @@ export const PosPage: React.FC = () => {
   const scannerRef = useRef<BarcodeScannerInputRef>(null);
 
   // Thông tin người dùng / ca bán hàng
-  const [currentUser] = useState(() => {
-    return (
-      authService.getStoredUser() || {
-        fullName: 'Nguyễn Văn An',
-        username: 'tiem_binh_an',
-        storeName: 'Tạp hóa Bình An',
-        storeAddress: '123 Nguyễn Trãi, Q.5, TP.HCM',
-      }
-    );
-  });
+  const [currentUser] = useState(() => authService.getStoredUser() || (MOCK_MODE ? MOCK_DEFAULT_USER : null));
 
   const [currentTime, setCurrentTime] = useState(
     new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -60,7 +52,7 @@ export const PosPage: React.FC = () => {
   // Trạng thái Giỏ hàng
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
     // Sản phẩm mẫu ban đầu để giao diện trực quan ngay khi mở
-    const defaultProduct = posService.getAllProducts()[0];
+    const defaultProduct = MOCK_MODE ? posService.getAllProducts()[0] : undefined;
     if (defaultProduct) {
       return [
         {
@@ -86,6 +78,7 @@ export const PosPage: React.FC = () => {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
   const [isReceiptPreviewOpen, setIsReceiptPreviewOpen] = useState<boolean>(false);
   const [isProcessingCheckout, setIsProcessingCheckout] = useState<boolean>(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<SaleOrderDraft | null>(null);
 
   // Cập nhật đồng hồ thời gian thực
@@ -202,6 +195,8 @@ export const PosPage: React.FC = () => {
   // Mở Checkout Modal khi ấn nút thanh toán hoặc F9
   const handleOpenCheckout = useCallback(() => {
     if (cartItems.length === 0 || summary.finalTotal <= 0) return;
+    scannerRef.current?.closeCamera();
+    setCheckoutError(null);
     setIsCheckoutOpen(true);
   }, [cartItems.length, summary.finalTotal]);
 
@@ -216,6 +211,7 @@ export const PosPage: React.FC = () => {
       if (cartItems.length === 0) return;
 
       setIsProcessingCheckout(true);
+      setCheckoutError(null);
 
       const draftOrder: SaleOrderDraft = {
         id: `ord-${Date.now()}`,
@@ -228,9 +224,9 @@ export const PosPage: React.FC = () => {
           changeAmount: paymentData.changeAmount,
         },
         paymentMethod: paymentData.paymentMethod,
-        cashierName: currentUser.fullName || 'Thu ngân',
-        storeName: currentUser.storeName || 'Tạp hóa Bình An',
-        storeAddress: currentUser.storeAddress || '123 Nguyễn Trãi, Q.5, TP.HCM',
+        cashierName: currentUser?.fullName || 'Thu ngân',
+        storeName: currentUser?.storeName || '',
+        storeAddress: currentUser?.storeAddress || '',
         bankInfo: paymentData.bankInfo,
       };
 
@@ -239,6 +235,14 @@ export const PosPage: React.FC = () => {
         setCompletedOrder(result.order);
         setIsCheckoutOpen(false);
         setIsReceiptPreviewOpen(true);
+      } catch (error: unknown) {
+        const apiError = error as { response?: { data?: { detail?: string | { message?: string } } }; message?: string };
+        const detail = apiError.response?.data?.detail;
+        setCheckoutError(
+          typeof detail === 'string'
+            ? detail
+            : detail?.message || apiError.message || 'Không thể hoàn tất thanh toán. Vui lòng thử lại.'
+        );
       } finally {
         setIsProcessingCheckout(false);
       }
@@ -254,7 +258,7 @@ export const PosPage: React.FC = () => {
     scannerRef.current?.focusInput();
   }, [handleClearCart]);
 
-  // Đăng ký Phím tắt toàn trang (F2: focus scanner, F9: mở checkout modal)
+  // Đăng ký Phím tắt toàn trang (F2: focus scanner, F4: bật/tắt camera, F9: mở checkout modal)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       // Khi modal đang mở, để modal tự xử lý phím tắt của nó
@@ -263,6 +267,9 @@ export const PosPage: React.FC = () => {
       if (e.key === 'F2') {
         e.preventDefault();
         scannerRef.current?.focusInput();
+      } else if (e.key === 'F4') {
+        e.preventDefault();
+        scannerRef.current?.toggleCamera();
       } else if (e.key === 'F9') {
         e.preventDefault();
         handleOpenCheckout();
@@ -307,7 +314,7 @@ export const PosPage: React.FC = () => {
             </div>
             <div>
               <h1 className="font-bold text-xs sm:text-sm tracking-tight text-white leading-none">
-                {currentUser.storeName || 'TẠP HÓA BÌNH AN'}
+                {currentUser?.storeName || 'Cửa hàng'}
               </h1>
               <span className="text-[10px] text-blue-300 font-medium">
                 Màn hình Bán lẻ Thu Ngân (POS) - Đơn #{currentOrderCode}
@@ -321,7 +328,7 @@ export const PosPage: React.FC = () => {
           {/* Thu ngân viên */}
           <div className="hidden md:flex items-center space-x-1.5 px-2.5 py-1 bg-slate-800/80 rounded-lg border border-slate-700/80 text-slate-300">
             <UserCheck className="w-3.5 h-3.5 text-blue-400" />
-            <span className="text-[11px] font-medium">{currentUser.fullName}</span>
+            <span className="text-[11px] font-medium">{currentUser?.fullName || 'Thu ngân'}</span>
           </div>
 
           {/* Đồng hồ */}
@@ -361,6 +368,7 @@ export const PosPage: React.FC = () => {
           <BarcodeScannerInput
             ref={scannerRef}
             onAddProduct={handleAddProduct}
+            suspendCamera={isCheckoutOpen || isReceiptPreviewOpen}
           />
 
           {/* Bảng tổng kết thanh toán CartSummary */}
@@ -372,6 +380,7 @@ export const PosPage: React.FC = () => {
             }}
             onCheckout={handleOpenCheckout}
             isDisabled={cartItems.length === 0}
+            allowTransfer={MOCK_MODE}
           />
         </div>
       </main>
@@ -379,13 +388,18 @@ export const PosPage: React.FC = () => {
       {/* MODAL 1: Xác Nhận Thanh Toán & Chọn Phương Thức (CheckoutModal) */}
       <CheckoutModal
         isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
+        onClose={() => {
+          setIsCheckoutOpen(false);
+          setCheckoutError(null);
+        }}
         orderCode={currentOrderCode}
         finalTotal={summary.finalTotal}
         itemCount={summary.itemCount}
         totalQuantity={summary.totalQuantity}
         onConfirmPayment={handleConfirmPayment}
         isProcessing={isProcessingCheckout}
+        allowTransfer={MOCK_MODE}
+        errorMessage={checkoutError}
       />
 
       {/* MODAL 2: Hóa Đơn Điện Tử Chuẩn In Nhiệt K80 (ReceiptPreviewModal) */}

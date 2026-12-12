@@ -18,6 +18,8 @@ from app.models.order import (
     SalesOrderItem,
 )
 from app.models.notification import Notification
+from app.models.supplier_production import SupplierProductionBatch
+from app.models.manual_purchase import ManualPurchaseReceipt
 
 __all__ = [
     # Enums
@@ -41,4 +43,6 @@ __all__ = [
     "SalesOrder",
     "SalesOrderItem",
     "Notification",
+    "SupplierProductionBatch",
+    "ManualPurchaseReceipt",
 ]

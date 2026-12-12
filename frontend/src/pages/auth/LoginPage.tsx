@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import type { LoginCredentials, AuthError } from '../types/auth';
-import { authService } from '../services/authService';
-import { AuthLayout } from '../components/auth/AuthLayout';
-import { LoginForm } from '../components/auth/LoginForm';
+import type { LoginCredentials, AuthError } from '../../types/auth';
+import { authService } from '../../services/authService';
+import { AuthLayout } from '../../components/auth/AuthLayout';
+import { LoginForm } from '../../components/auth/LoginForm';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {

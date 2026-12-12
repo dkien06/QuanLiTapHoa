@@ -21,6 +21,10 @@ frontend/dist-ssr/
 .env
 .env.local
 
+# Uploaded product images are runtime data; keep the folder, not image files.
+backend/uploads/products/*
+!backend/uploads/products/.gitkeep
+
 # IDEs & System files
 .idea/
 .vscode/

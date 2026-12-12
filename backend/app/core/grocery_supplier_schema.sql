@@ -39,21 +39,27 @@ CREATE TABLE admin_users (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
-CREATE TABLE products (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  barcode varchar(50) NOT NULL UNIQUE,
-  original_name varchar(255) NOT NULL,
-  image_url text,
-  description text,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
 CREATE TABLE categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code varchar(50) NOT NULL UNIQUE,
   name varchar(100) NOT NULL
 );
+CREATE TABLE products (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    barcode varchar(50) NOT NULL UNIQUE,
+    original_name varchar(255) NOT NULL,
+    image_url text,
+    description text,
+    category_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT fk_products_category
+        FOREIGN KEY (category_id)
+        REFERENCES categories(id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
+);
+
 
 CREATE TABLE store_categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -115,6 +121,8 @@ CREATE TABLE purchase_orders (
   created_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   received_at timestamptz,
+  note text,
+  cancellation_reason text,
   CONSTRAINT ck_purchase_different_stores
     CHECK (grocery_store_id <> supplier_store_id),
   CONSTRAINT fk_purchase_creator_same_grocery
@@ -140,6 +148,7 @@ CREATE TABLE sales_orders (
   store_id uuid NOT NULL REFERENCES stores(id),
   cashier_id uuid NOT NULL,
   total_amount numeric(14, 2) NOT NULL CHECK (total_amount >= 0),
+  discount_amount numeric(14, 2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
   payment_method payment_method NOT NULL DEFAULT 'CASH',
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT fk_sale_cashier_same_store
@@ -153,10 +162,41 @@ CREATE TABLE sales_order_items (
   product_id uuid NOT NULL REFERENCES products(id),
   quantity integer NOT NULL CHECK (quantity > 0),
   unit_price numeric(14, 2) NOT NULL CHECK (unit_price >= 0),
-  unit_cost numeric(14, 2) NOT NULL CHECK (unit_cost >= 0),
   CONSTRAINT uq_sales_item_product UNIQUE (sales_order_id, product_id)
 );
 CREATE INDEX idx_sales_order_items_product_id ON sales_order_items(product_id);
+
+CREATE TABLE supplier_production_batches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  supplier_store_id uuid NOT NULL REFERENCES stores(id),
+  product_id uuid NOT NULL REFERENCES products(id),
+  quantity integer NOT NULL CHECK (quantity > 0),
+  unit_production_cost numeric(14, 2) NOT NULL CHECK (unit_production_cost >= 0),
+  produced_at timestamptz NOT NULL DEFAULT now(),
+  recorded_by uuid NOT NULL REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_supplier_production_store_produced
+  ON supplier_production_batches(supplier_store_id, produced_at DESC);
+CREATE INDEX idx_supplier_production_product_produced
+  ON supplier_production_batches(product_id, produced_at DESC);
+
+CREATE TABLE manual_purchase_receipts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id uuid NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  product_id uuid NOT NULL REFERENCES products(id),
+  supplier_name varchar(150) NOT NULL,
+  quantity integer NOT NULL CHECK (quantity > 0),
+  unit_cost numeric(14, 2) NOT NULL CHECK (unit_cost >= 0),
+  total_amount numeric(14, 2) NOT NULL CHECK (total_amount >= 0),
+  recorded_by uuid NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  note text,
+  CONSTRAINT fk_manual_receipt_recorder_same_store
+    FOREIGN KEY (store_id, recorded_by) REFERENCES users(store_id, id)
+);
+CREATE INDEX idx_manual_receipts_store_received
+  ON manual_purchase_receipts(store_id, received_at DESC);
 
 CREATE TABLE notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

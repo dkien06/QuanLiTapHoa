@@ -1,4 +1,3 @@
-import re
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Optional, List
@@ -12,33 +11,18 @@ from app.schemas.analytics import (
     TopSellingProductItem,
     CategoryDistributionItem,
     CategoryDistributionResponse,
+    RevenueSeriesPoint,
+    RevenueSeriesResponse,
 )
+
+# Việt Nam dùng UTC+7 cố định; dùng timezone offset để chạy ổn định trên Windows
+# kể cả khi máy chưa có IANA tzdata. PostgreSQL vẫn nhóm bằng Asia/Ho_Chi_Minh.
+REPORT_TIMEZONE = timezone(timedelta(hours=7), name="Asia/Ho_Chi_Minh")
 
 
 def _detect_unit(product_name: str) -> str:
-    """Tự động suy luận đơn vị tính từ tên sản phẩm hoặc quy cách"""
-    name_lower = product_name.lower()
-    if "thùng" in name_lower:
-        return "Thùng"
-    elif "lốc" in name_lower:
-        return "Lốc"
-    elif "vỉ" in name_lower:
-        return "Vỉ"
-    elif "chai" in name_lower:
-        return "Chai"
-    elif "túi" in name_lower:
-        return "Túi"
-    elif "hộp" in name_lower:
-        return "Hộp"
-    elif "lon" in name_lower:
-        return "Lon"
-    elif "gói" in name_lower:
-        return "Gói"
-    elif "kg" in name_lower:
-        return "Kg"
-    elif "bịch" in name_lower:
-        return "Bịch"
-    return "Món"
+    """Use a generic display unit because products no longer store a unit."""
+    return "Sản phẩm"
 
 
 class AnalyticsService:
@@ -55,9 +39,9 @@ class AnalyticsService:
         Chuẩn hóa khoảng thời gian lọc:
         - Nếu người dùng cung cấp start_date và/hoặc end_date thì ưu tiên sử dụng.
         - Nếu người dùng truyền time_range ('today', 'week', 'month', 'all'):
-          + 'today': từ 00:00:00 đến 23:59:59 của ngày hiện tại
-          + 'week': từ thứ Hai đầu tuần đến cuối tuần
-          + 'month': từ ngày mùng 1 đầu tháng đến hết tháng
+          + 'today': từ 00:00 của ngày hiện tại đến hiện tại
+          + 'week': từ thứ Hai đầu tuần đến hiện tại
+          + 'month': từ ngày mùng 1 đầu tháng đến hiện tại
           + 'all' hoặc None: không giới hạn thời gian
         """
         if start_date or end_date:
@@ -66,33 +50,27 @@ class AnalyticsService:
         if not time_range or time_range.lower() == "all":
             return None, None
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(REPORT_TIMEZONE)
         range_lower = time_range.lower()
 
         if range_lower == "today":
-            start = datetime.combine(now.date(), time.min, tzinfo=timezone.utc)
-            end = datetime.combine(now.date(), time.max, tzinfo=timezone.utc)
-            return start, end
+            start = datetime.combine(now.date(), time.min, tzinfo=REPORT_TIMEZONE)
+            return start, now
 
         elif range_lower == "week":
             start_of_week = now.date() - timedelta(days=now.weekday())
-            end_of_week = start_of_week + timedelta(days=6)
-            start = datetime.combine(start_of_week, time.min, tzinfo=timezone.utc)
-            end = datetime.combine(end_of_week, time.max, tzinfo=timezone.utc)
-            return start, end
+            start = datetime.combine(start_of_week, time.min, tzinfo=REPORT_TIMEZONE)
+            return start, now
 
         elif range_lower == "month":
             start_of_month = now.date().replace(day=1)
-            next_month = (start_of_month.replace(day=28) + timedelta(days=4)).replace(day=1)
-            end_of_month = next_month - timedelta(days=1)
-            start = datetime.combine(start_of_month, time.min, tzinfo=timezone.utc)
-            end = datetime.combine(end_of_month, time.max, tzinfo=timezone.utc)
-            return start, end
+            start = datetime.combine(start_of_month, time.min, tzinfo=REPORT_TIMEZONE)
+            return start, now
 
         return None, None
 
     # ---------------------------------------------------------
-    # Nghiệp vụ API 1: Doanh thu - Vốn - Lợi nhuận
+    # Nghiệp vụ API 1: Doanh thu
     # ---------------------------------------------------------
 
     async def get_financial_summary(
@@ -115,19 +93,108 @@ class AnalyticsService:
         )
 
         total_revenue = data.get("total_revenue", Decimal("0.00"))
-        total_cost = data.get("total_cost", Decimal("0.00"))
-        total_profit = total_revenue - total_cost
-
-        profit_margin = 0.0
-        if total_revenue > 0:
-            profit_margin = round(float((total_profit / total_revenue) * 100), 2)
+        previous_period_revenue = None
+        revenue_growth_percent = None
+        if resolved_start and resolved_end:
+            duration = resolved_end - resolved_start
+            previous_end = resolved_start - timedelta(microseconds=1)
+            previous_start = previous_end - duration
+            previous = await self.analytics_repo.get_financial_summary(
+                store_id=store_id,
+                start_date=previous_start,
+                end_date=previous_end,
+            )
+            previous_period_revenue = Decimal(str(previous["total_revenue"]))
+            if previous_period_revenue > 0:
+                revenue_growth_percent = ((Decimal(str(total_revenue)) - previous_period_revenue) / previous_period_revenue * 100).quantize(Decimal("0.01"))
 
         return FinancialSummaryResponse(
             total_revenue=total_revenue,
-            total_cost=total_cost,
-            total_profit=total_profit,
-            profit_margin=profit_margin,
+            total_discount=data["total_discount"],
+            total_orders=data["total_orders"],
+            average_order_value=data["average_order_value"],
+            total_purchase_cost=data["total_purchase_cost"],
+            estimated_period_profit=data["estimated_period_profit"],
+            previous_period_revenue=previous_period_revenue,
+            revenue_growth_percent=revenue_growth_percent,
         )
+
+    async def get_revenue_series(
+        self,
+        store_id: UUID,
+        time_range: Optional[str] = None,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None,
+        granularity: str = "auto",
+    ) -> RevenueSeriesResponse:
+        resolved_start, resolved_end = self._resolve_time_range(time_range, start_date, end_date)
+        if resolved_start is None or resolved_end is None:
+            first_sale, last_sale = await self.analytics_repo.get_sales_date_bounds(store_id)
+            resolved_start = resolved_start or first_sale
+            resolved_end = resolved_end or last_sale
+        if resolved_start is None or resolved_end is None:
+            return RevenueSeriesResponse(granularity="day", points=[])
+
+        local_start = resolved_start.astimezone(REPORT_TIMEZONE) if resolved_start.tzinfo else resolved_start.replace(tzinfo=REPORT_TIMEZONE)
+        local_end = resolved_end.astimezone(REPORT_TIMEZONE) if resolved_end.tzinfo else resolved_end.replace(tzinfo=REPORT_TIMEZONE)
+        if local_start > local_end:
+            raise ValueError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")
+        days = (local_end.date() - local_start.date()).days + 1
+        resolved_granularity = granularity
+        if granularity == "auto":
+            resolved_granularity = "hour" if days <= 2 else "day" if days <= 60 else "month"
+
+        rows = await self.analytics_repo.get_revenue_series(
+            store_id=store_id,
+            start_date=resolved_start,
+            end_date=resolved_end,
+            granularity=resolved_granularity,
+        )
+        values = {}
+        for row in rows:
+            row_start = row["period_start"]
+            if row_start.tzinfo is None:
+                row_start = row_start.replace(tzinfo=REPORT_TIMEZONE)
+            values[self._bucket_key(row_start, resolved_granularity)] = row
+
+        cursor = self._floor_bucket(local_start, resolved_granularity)
+        last_bucket = self._floor_bucket(local_end, resolved_granularity)
+        points = []
+        while cursor <= last_bucket:
+            row = values.get(self._bucket_key(cursor, resolved_granularity))
+            label = cursor.strftime("%H:00") if resolved_granularity == "hour" else cursor.strftime("%d/%m") if resolved_granularity == "day" else cursor.strftime("%m/%Y")
+            points.append(RevenueSeriesPoint(
+                period_start=cursor,
+                label=label,
+                revenue=Decimal(str(row["revenue"])) if row else Decimal("0.00"),
+                orders_count=int(row["orders_count"]) if row else 0,
+            ))
+            cursor = self._next_bucket(cursor, resolved_granularity)
+        return RevenueSeriesResponse(granularity=resolved_granularity, points=points)
+
+    @staticmethod
+    def _floor_bucket(value: datetime, granularity: str) -> datetime:
+        if granularity == "hour":
+            return value.replace(minute=0, second=0, microsecond=0)
+        if granularity == "month":
+            return value.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        return value.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    @staticmethod
+    def _bucket_key(value: datetime, granularity: str) -> tuple[int, ...]:
+        if granularity == "hour":
+            return value.year, value.month, value.day, value.hour
+        if granularity == "month":
+            return value.year, value.month
+        return value.year, value.month, value.day
+
+    @staticmethod
+    def _next_bucket(value: datetime, granularity: str) -> datetime:
+        if granularity == "hour":
+            return value + timedelta(hours=1)
+        if granularity == "month":
+            return (value.replace(day=28) + timedelta(days=4)).replace(day=1)
+        return value + timedelta(days=1)
 
     # ---------------------------------------------------------
     # Nghiệp vụ API 2: Số SP khác nhau đã bán, Tổng đơn, Tổng tồn kho, Low stock
