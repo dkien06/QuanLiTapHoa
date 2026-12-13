@@ -5,8 +5,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import (
-    String, Text, DateTime, ForeignKey,
-    UniqueConstraint, Index, func, text
+    String, Text, Integer, DateTime, ForeignKey,
+    CheckConstraint, UniqueConstraint, Index, func, text
 )
 from sqlalchemy.dialects.postgresql import UUID, ENUM
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -22,6 +22,12 @@ if TYPE_CHECKING:
 
 class Store(Base):
     __tablename__ = "stores"
+    __table_args__ = (
+        CheckConstraint(
+            "default_low_stock_threshold >= 0",
+            name="ck_stores_default_low_stock_threshold_non_negative",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -32,6 +38,9 @@ class Store(Base):
     )
     phone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    default_low_stock_threshold: Mapped[int] = mapped_column(
+        Integer, default=30, server_default=text("30"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -12,6 +12,9 @@ CREATE TABLE stores (
   store_type store_type NOT NULL,
   phone varchar(20),
   address text,
+  default_low_stock_threshold integer NOT NULL DEFAULT 30
+    CONSTRAINT ck_stores_default_low_stock_threshold_non_negative
+    CHECK (default_low_stock_threshold >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

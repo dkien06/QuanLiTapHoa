@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import type { LoginCredentials, AuthError } from '../../types/auth';
 import { authService } from '../../services/authService';
+import { getDefaultRoute } from '../../utils/roleRouting';
 import { AuthLayout } from '../../components/auth/AuthLayout';
 import { LoginForm } from '../../components/auth/LoginForm';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
@@ -20,7 +21,7 @@ export const LoginPage: React.FC = () => {
     // Kiểm tra nếu đã có phiên đăng nhập hợp lệ
     const user = authService.getStoredUser();
     if (user && localStorage.getItem('token')) {
-      navigate('/dashboard', { replace: true });
+      navigate(getDefaultRoute(user), { replace: true });
     }
 
     // Nhận thông báo thành công nếu được chuyển hướng từ Đăng ký
@@ -40,7 +41,7 @@ export const LoginPage: React.FC = () => {
 
       if (result.success && result.user) {
         setGeneralMessage({ type: 'success', text: result.message });
-        navigate('/dashboard', { replace: true });
+        navigate(getDefaultRoute(result.user), { replace: true });
       }
     } catch (err: unknown) {
       setIsLoading(false);

@@ -44,6 +44,7 @@ class StoreResponse(BaseModel):
     store_type: StoreType
     phone: Optional[str] = None
     address: Optional[str] = None
+    default_low_stock_threshold: int = 30
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -97,3 +98,20 @@ class StaffCreate(BaseModel):
     @classmethod
     def check_password_bytes(cls, value: str) -> str:
         return _validate_password_bytes(value)
+
+
+class StaffResponse(BaseModel):
+    """
+    Schema trả về thông tin nhân viên sau khi tạo hoặc khi lấy danh sách nhân viên.
+    Tuyệt đối không trả về password_hash.
+    """
+    id: UUID
+    store_id: UUID
+    username: str
+    full_name: str
+    phone: Optional[str] = None
+    role: UserRole
+    is_active: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

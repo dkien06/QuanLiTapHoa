@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import require_supplier_user
 from app.models.enums import StoreType
 from app.models.inventory import StoreInventory
 from app.models.product import Product
@@ -47,7 +47,7 @@ def _inventory_item(inventory: StoreInventory) -> SupplierInventoryItem:
 @router.post("", response_model=SupplierInventoryItem)
 async def record_production_batch(
     payload: SupplierProductionRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_supplier_user),
     db: AsyncSession = Depends(get_db),
 ) -> SupplierInventoryItem:
     store = await db.get(Store, current_user.store_id)
@@ -83,7 +83,7 @@ async def record_production_batch(
 @router.get("/batches", response_model=list[SupplierProductionBatchResponse])
 async def list_production_batches(
     limit: int = 100,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_supplier_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[SupplierProductionBatchResponse]:
     store = await db.get(Store, current_user.store_id)
