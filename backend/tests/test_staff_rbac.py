@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.dialects import postgresql
 
 from app.core.database import get_db
@@ -334,7 +335,10 @@ class LockedStaffAuthTests(unittest.IsolatedAsyncioTestCase):
         )
         with patch("app.core.dependencies.UserRepository", return_value=user_repo):
             with self.assertRaises(HTTPException) as token_ctx:
-                await get_current_user(token=token, db=db)
+                await get_current_user(
+                    credentials=HTTPAuthorizationCredentials(scheme="Bearer", credentials=token),
+                    db=db,
+                )
         self.assertIn(token_ctx.exception.status_code, {400, 401, 403})
 
 
