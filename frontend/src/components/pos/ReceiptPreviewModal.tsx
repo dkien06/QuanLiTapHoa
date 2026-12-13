@@ -47,9 +47,12 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
 
   return (
     <>
-      {/* Khối CSS chuyên biệt chỉ áp dụng khi In Nhiệt K80 (@media print) */}
+      {/* Khối CSS chuyên biệt chỉ áp dụng khi In Hóa Đơn (@media print) */}
       <style>{`
         @media print {
+          @page {
+            margin: 12mm;
+          }
           body * {
             visibility: hidden;
           }
@@ -59,18 +62,21 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
           }
           #pos-receipt-print-area {
             position: fixed;
-            left: 0;
-            top: 0;
-            width: 78mm !important;
-            max-width: 80mm !important;
+            left: 50% !important;
+            top: 50% !important;
+            transform: translate(-50%, -50%) scale(1.15) !important;
+            transform-origin: center center !important;
+            width: 130mm !important;
+            max-width: 90% !important;
             margin: 0 !important;
-            padding: 4mm !important;
+            padding: 8mm 10mm !important;
             background: #ffffff !important;
             color: #000000 !important;
             box-shadow: none !important;
-            border: none !important;
-            font-size: 11px !important;
-            line-height: 1.3 !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            font-size: 13px !important;
+            line-height: 1.45 !important;
           }
           .no-print {
             display: none !important;
@@ -79,10 +85,10 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
       `}</style>
 
       {/* Modal Backdrop & Container */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-fade-in no-print">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-fade-in">
         <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
           {/* Header Thông Báo Thành Công */}
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-4 flex items-center justify-between shrink-0">
+          <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-4 flex items-center justify-between shrink-0 no-print">
             <div className="flex items-center space-x-2.5">
               <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
                 <CheckCircle className="w-5 h-5 text-white" />
@@ -122,7 +128,7 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
                 <p className="text-[10px] text-slate-500 leading-tight">
                   {order.storeAddress || (MOCK_MODE ? MOCK_DEFAULT_USER.storeAddress : '')}
                 </p>
-                <p className="text-[10px] text-slate-500">Hotline: 0901.234.567</p>
+                {MOCK_MODE && <p className="text-[10px] text-slate-500">Hotline: 0901.234.567</p>}
 
                 <div className="pt-2">
                   <span className="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-900 pb-0.5">
@@ -132,7 +138,12 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
 
                 <div className="pt-1.5 flex justify-between text-[10px] text-slate-500">
                   <span>Mã: #{order.orderCode}</span>
-                  <span>{order.createdAt}</span>
+                  <span>
+                    {(() => {
+                      const parsed = new Date(order.createdAt);
+                      return Number.isNaN(parsed.getTime()) ? order.createdAt : parsed.toLocaleString('vi-VN');
+                    })()}
+                  </span>
                 </div>
                 <div className="text-left text-[10px] text-slate-600 font-sans">
                   Thu ngân: <strong className="font-mono">{order.cashierName}</strong>

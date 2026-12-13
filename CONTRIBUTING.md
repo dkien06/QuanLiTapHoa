@@ -1,6 +1,6 @@
 # QUY ĐỊNH ĐÓNG GÓP & LÀM VIỆC NHÓM (CONTRIBUTING GUIDELINES)
 
-Tài liệu này quy định quy trình phối hợp phát triển, quản lý mã nguồn qua Git và tiêu chuẩn code cho toàn bộ thành viên trong dự án Quản Lý Tạp Hoá (FastAPI + React/TS + SQL Server).
+Tài liệu này quy định quy trình phối hợp phát triển, quản lý mã nguồn qua Git và tiêu chuẩn code cho toàn bộ thành viên trong dự án Quản Lý Tạp Hoá (FastAPI + React/TS + PostgreSQL).
 
 ---
 

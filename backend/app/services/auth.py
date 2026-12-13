@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.models.enums import UserRole
 from app.models.store import Store
@@ -54,7 +55,14 @@ class AuthService:
 
         created_user = await self.user_repo.create_user(owner_user)
 
-        await self.user_repo.db.commit()
+        try:
+            await self.user_repo.db.commit()
+        except IntegrityError as exc:
+            await self.user_repo.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ten dang nhap da duoc su dung",
+            ) from exc
 
         return self._generate_token(user=created_user)
 

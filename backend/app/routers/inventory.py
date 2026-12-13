@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -59,13 +60,32 @@ async def list_manual_imports(
         .offset((page - 1) * page_size).limit(page_size)
     )).all()
 
+    product_ids = {receipt.product_id for receipt in receipts}
+    products_by_id: dict[uuid.UUID, Product] = {}
+    inventories_by_product_id: dict[uuid.UUID, StoreInventory] = {}
+    if product_ids:
+        products_by_id = {
+            product.id: product
+            for product in (
+                await db.scalars(select(Product).where(Product.id.in_(product_ids)))
+            ).all()
+        }
+        inventories_by_product_id = {
+            inv.product_id: inv
+            for inv in (
+                await db.scalars(
+                    select(StoreInventory).where(
+                        StoreInventory.store_id == current_user.store_id,
+                        StoreInventory.product_id.in_(product_ids),
+                    )
+                )
+            ).all()
+        }
+
     items = []
     for receipt in receipts:
-        product = await db.get(Product, receipt.product_id)
-        inventory = await db.scalar(select(StoreInventory).where(
-            StoreInventory.store_id == current_user.store_id,
-            StoreInventory.product_id == receipt.product_id,
-        ))
+        product = products_by_id.get(receipt.product_id)
+        inventory = inventories_by_product_id.get(receipt.product_id)
         name = (inventory.custom_name if inventory else None) or (product.original_name if product else "Sản phẩm")
         items.append(ManualImportResponse(
             id=receipt.id,
@@ -147,7 +167,14 @@ async def create_manual_import(
         note=payload.note.strip() if payload.note else None,
     )
     db.add(receipt)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Xung đột dữ liệu khi ghi nhận nhập kho, vui lòng thử lại.",
+        ) from exc
     await db.refresh(receipt)
 
     return ManualImportResponse(
@@ -204,7 +231,8 @@ async def update_inventory_item(
     if "category_id" in payload.model_fields_set:
         item.store_category_id = payload.category_id
         item.store_category = category
-    if item.quantity <= item.low_stock_threshold:
+    stock_or_threshold_changed = payload.quantity is not None or payload.min_stock_alert is not None
+    if stock_or_threshold_changed and item.quantity <= item.low_stock_threshold:
         notification_service = NotificationService(
             notification_repo=NotificationRepository(db),
             user_repo=UserRepository(db),
@@ -270,7 +298,11 @@ async def create_store_category(
         raise HTTPException(status_code=409, detail="Tên danh mục đã tồn tại.")
     category = StoreCategory(store_id=current_user.store_id, name=name)
     db.add(category)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Tên danh mục đã tồn tại.") from exc
     await db.refresh(category)
     return StoreCategoryItem(id=category.id, name=category.name, product_count=0)
 
@@ -292,7 +324,11 @@ async def rename_store_category(
         raise HTTPException(status_code=409, detail="Tên danh mục đã tồn tại.")
     category.name = name
     count = await db.scalar(select(func.count(StoreInventory.id)).where(StoreInventory.store_id == current_user.store_id, StoreInventory.store_category_id == category_id)) or 0
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Tên danh mục đã tồn tại.") from exc
     return StoreCategoryItem(id=category.id, name=category.name, product_count=count)
 
 
@@ -336,10 +372,7 @@ async def get_inventory(
     critical_count = sum(
         item.quantity <= item.low_stock_threshold for item in all_items
     )
-    low_stock_count = sum(
-        item.quantity <= item.low_stock_threshold or item.quantity <= 10
-        for item in all_items
-    )
+    low_stock_count = critical_count
     stats = InventoryStatsResponse(
         total_products=len(all_items),
         total_stock_quantity=total_stock_quantity,
@@ -368,7 +401,7 @@ async def get_inventory(
             or normalize_search_text(item.store_category.name) != category_text
         ):
             continue
-        if low_stock_only and item.quantity > 10 and item.quantity > item.low_stock_threshold:
+        if low_stock_only and item.quantity > item.low_stock_threshold:
             continue
         filtered_items.append(item)
 

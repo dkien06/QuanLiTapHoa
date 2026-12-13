@@ -63,9 +63,9 @@ class InventoryListResponse(BaseModel):
 class InventoryUpdateRequest(BaseModel):
     selling_price: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     cost_price: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
-    min_stock_alert: Optional[int] = Field(default=None, ge=0)
+    min_stock_alert: Optional[int] = Field(default=None, ge=0, le=2_147_483_647)
     category_id: Optional[uuid.UUID] = None
-    quantity: Optional[int] = None
+    quantity: Optional[int] = Field(default=None, ge=-2_147_483_647, le=2_147_483_647)
     mode: str = Field(default="absolute", pattern="^(absolute|delta)$")
 
 
@@ -73,7 +73,7 @@ class ManualImportRequest(BaseModel):
     supplier_name: str = Field(min_length=1, max_length=150)
     product_name: str = Field(min_length=1, max_length=255)
     barcode: str = Field(min_length=1, max_length=50)
-    quantity: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=2_147_483_647)
     cost_price: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
     selling_price: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     note: Optional[str] = Field(default=None, max_length=1000)

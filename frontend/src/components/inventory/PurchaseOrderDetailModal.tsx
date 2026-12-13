@@ -276,25 +276,13 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
                   {order.totalAmount.toLocaleString('vi-VN')} đ
                 </span>
               </div>
-              {order.type === 'B2B' && (
-                <div className="flex justify-between text-xs text-slate-600">
-                  <span>Thuế VAT (ước tính 8%):</span>
-                  <span className="font-mono tabular-nums">
-                    {Math.round(order.totalAmount * 0.08).toLocaleString('vi-VN')} đ
-                  </span>
-                </div>
-              )}
               <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-sm font-bold text-slate-900">
                 <span className="flex items-center gap-1.5">
                   <DollarSign className="w-4 h-4 text-emerald-600" />
                   <span>Tổng Tiền Thanh Toán:</span>
                 </span>
                 <span className="text-base font-mono font-black text-blue-800 tabular-nums">
-                  {(order.type === 'B2B'
-                    ? Math.round(order.totalAmount * 1.08)
-                    : order.totalAmount
-                  ).toLocaleString('vi-VN')}{' '}
-                  đ
+                  {order.totalAmount.toLocaleString('vi-VN')} đ
                 </span>
               </div>
             </div>

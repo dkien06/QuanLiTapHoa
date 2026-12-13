@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef, useCallback } from 'react';
 import type { Product } from '../../types/pos';
 import { posService, playScannerBeep } from '../../services/posService';
+import { getApiErrorMessage } from '../../services/api';
 import { MOCK_MODE } from '../../mock/mockConfig';
 import { CameraBarcodeModal, type CameraScanOutcome } from './CameraBarcodeModal';
 import { Barcode, Search, AlertCircle, Sparkles, CheckCircle2, Camera } from 'lucide-react';
@@ -187,9 +188,7 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
           return;
         }
 
-        const matches = searchResults.length > 0
-          ? searchResults
-          : await posService.searchProducts(query);
+        const matches = await posService.searchProducts(query);
         if (matches.length > 0) {
           handleSelectProduct(matches[0]);
           return;
@@ -202,7 +201,7 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
       } catch (error: unknown) {
         setFeedbackMessage({
           type: 'error',
-          text: error instanceof Error ? error.message : 'Không thể tìm sản phẩm trong kho.',
+          text: getApiErrorMessage(error, 'Không thể tìm sản phẩm trong kho.'),
         });
       }
     };

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, BadgeCheck, Factory, PackagePlus, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardShell } from '../../components/dashboard/DashboardShell';
 import type { DashboardTab } from '../../components/dashboard/Sidebar';
@@ -168,26 +168,24 @@ export function SupplierNewProductPage() {
           <button
             type="button"
             onClick={() => navigate('/supplier/inventory')}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <ArrowLeft className="h-4 w-4" />
             Quay lại kho
           </button>
         </div>
 
         <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-          <button type="button" onClick={() => setSearchParams({})} aria-pressed={!productionMode} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${!productionMode ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-            <PackagePlus className="h-4 w-4" /> Tạo mặt hàng mới
+          <button type="button" onClick={() => setSearchParams({})} aria-pressed={!productionMode} className={`rounded-lg px-4 py-2.5 text-sm font-bold ${!productionMode ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+            Tạo mặt hàng mới
           </button>
-          <button type="button" onClick={() => setSearchParams({ mode: 'production' })} aria-pressed={productionMode} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold ${productionMode ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-            <Factory className="h-4 w-4" /> Sản xuất lô mới
+          <button type="button" onClick={() => setSearchParams({ mode: 'production' })} aria-pressed={productionMode} className={`rounded-lg px-4 py-2.5 text-sm font-bold ${productionMode ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+            Sản xuất lô mới
           </button>
         </div>
 
         {success && (
-          <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-            <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0" />
-            <span>{success}</span>
+          <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            {success}
           </div>
         )}
         {error && (
@@ -206,16 +204,11 @@ export function SupplierNewProductPage() {
           className="mx-auto w-full max-w-3xl space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
         >
           <section>
-            <div className="mb-4 flex items-center gap-3">
-              <span className="rounded-xl bg-blue-50 p-2.5 text-blue-700">
-                <PackagePlus className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-bold text-slate-900">Thông tin sản phẩm</h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Mã vạch được dùng để nhận diện cùng một sản phẩm giữa các xưởng.
-                </p>
-              </div>
+            <div className="mb-4">
+              <h2 className="font-bold text-slate-900">Thông tin sản phẩm</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Mã vạch được dùng để nhận diện sản phẩm duy nhất trên toàn hệ thống.
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -291,16 +284,11 @@ export function SupplierNewProductPage() {
           </section>
 
           <section className="border-t border-slate-100 pt-5">
-            <div className="mb-4 flex items-center gap-3">
-              <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-                <Factory className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-bold text-slate-900">Lô sản xuất đầu tiên</h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Sản lượng chỉ cộng vào kho của xưởng hiện tại.
-                </p>
-              </div>
+            <div className="mb-4">
+              <h2 className="font-bold text-slate-900">Lô sản xuất đầu tiên</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Sản lượng chỉ cộng vào kho của xưởng hiện tại.
+              </p>
             </div>
             <Field label="Số lượng hoàn thành" required>
               <input
@@ -320,9 +308,8 @@ export function SupplierNewProductPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
+              className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <PackagePlus className="h-4 w-4" />
               {submitting ? 'Đang lưu...' : 'Tạo sản phẩm & nhập kho'}
             </button>
           </div>
@@ -404,9 +391,9 @@ function ProductionBatchForm({ onError, onSuccess }: { onError: (message: string
   return (
     <form onSubmit={submitBatch} className="mx-auto w-full max-w-3xl space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <section>
-        <div className="mb-4 flex items-center gap-3">
-          <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700"><Factory className="h-5 w-5" /></span>
-          <div><h2 className="font-bold text-slate-900">Chọn mặt hàng cần sản xuất</h2><p className="mt-1 text-xs text-slate-500">Tìm theo tên hoặc mã vạch; chỉ tìm trong kho của xưởng hiện tại.</p></div>
+        <div className="mb-4">
+          <h2 className="font-bold text-slate-900">Chọn mặt hàng cần sản xuất</h2>
+          <p className="mt-1 text-xs text-slate-500">Tìm theo tên hoặc mã vạch; chỉ tìm trong kho của xưởng hiện tại.</p>
         </div>
         {selected ? (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -436,8 +423,8 @@ function ProductionBatchForm({ onError, onSuccess }: { onError: (message: string
         {selected && Number(quantity) > 0 && Number.isInteger(Number(quantity)) && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Tồn sau khi nhập lô: <strong>{(selected.availableQuantity + Number(quantity)).toLocaleString('vi-VN')} sản phẩm</strong></p>}
       </section>
       <div className="flex justify-end border-t border-slate-100 pt-4">
-        <button type="submit" disabled={submitting || !selected} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
-          <Factory className="h-4 w-4" /> {submitting ? 'Đang ghi nhận…' : 'Ghi nhận lô sản xuất'}
+        <button type="submit" disabled={submitting || !selected} className="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+          {submitting ? 'Đang ghi nhận…' : 'Ghi nhận lô sản xuất'}
         </button>
       </div>
     </form>

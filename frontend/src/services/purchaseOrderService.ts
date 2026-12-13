@@ -6,7 +6,7 @@ import type {
 import { inventoryService } from './inventoryService';
 import { requireMockMode } from '../mock/mockConfig';
 import { MOCK_SUPPLIERS, createMockInitialOrders } from '../mock/mockPurchaseOrders';
-import api from './api';
+import api, { resolveAssetUrl } from './api';
 import { MOCK_MODE } from '../mock/mockConfig';
 
 interface PurchaseOrderApiResponse {
@@ -109,7 +109,7 @@ export const purchaseOrderService = {
         wholesalePrice: Number(item.wholesale_price),
         minOrderQuantity: item.min_order_quantity,
         categoryName: item.category_name || '',
-        imageUrl: item.image_url || null,
+        imageUrl: resolveAssetUrl(item.image_url) || null,
       })),
     }));
   },

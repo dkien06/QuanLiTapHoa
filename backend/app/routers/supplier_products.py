@@ -24,7 +24,7 @@ async def create_supplier_product(
     store_category_id: uuid.UUID = Form(...),
     production_cost: Decimal = Form(..., ge=0, max_digits=14, decimal_places=2),
     wholesale_price: Decimal = Form(..., ge=0, max_digits=14, decimal_places=2),
-    first_batch_quantity: int = Form(..., gt=0),
+    first_batch_quantity: int = Form(..., gt=0, le=2_147_483_647),
     description: Optional[str] = Form(default=None, max_length=5000),
     image: Optional[UploadFile] = File(default=None),
     current_user: User = Depends(get_current_user),

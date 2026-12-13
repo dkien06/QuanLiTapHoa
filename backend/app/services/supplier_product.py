@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.product_images import save_product_image
@@ -64,55 +65,39 @@ class SupplierProductService:
         image_path: Path | None = None
         committed = False
         try:
-            product = await self.db.scalar(
-                select(Product)
-                .where(Product.barcode == barcode)
-                .with_for_update()
+            existing_product_id = await self.db.scalar(
+                select(Product.id).where(Product.barcode == barcode)
             )
-            reused_existing_product = product is not None
-
-            if product is None:
-                product = Product(
-                    barcode=barcode,
-                    original_name=name,
-                    description=description,
-                    category=category,
+            if existing_product_id is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Mã vạch này đã tồn tại trên hệ thống. Vui lòng sử dụng mã vạch khác.",
                 )
-                self.db.add(product)
-                await self.db.flush()
-            else:
-                product.category_id = category.id
-                product.category = category
 
-            image_url = product.image_url
+            product = Product(
+                barcode=barcode,
+                original_name=name,
+                description=description,
+                category=category,
+            )
+            self.db.add(product)
+            await self.db.flush()
+
+            image_url = None
             if image is not None:
                 image_url, image_path = await save_product_image(image)
                 product.image_url = image_url
 
-            inventory = await self.db.scalar(
-                select(StoreInventory)
-                .where(
-                    StoreInventory.store_id == supplier_store_id,
-                    StoreInventory.product_id == product.id,
-                )
-                .with_for_update()
+            inventory = StoreInventory(
+                store_id=supplier_store_id,
+                product_id=product.id,
+                quantity=first_batch_quantity,
+                selling_price=wholesale_price,
+                cost_price=production_cost,
+                store_category_id=store_category.id,
+                low_stock_threshold=30,
             )
-            if inventory is None:
-                inventory = StoreInventory(
-                    store_id=supplier_store_id,
-                    product_id=product.id,
-                    quantity=first_batch_quantity,
-                    selling_price=wholesale_price,
-                    cost_price=production_cost,
-                    store_category_id=store_category.id,
-                    low_stock_threshold=30,
-                )
-                self.db.add(inventory)
-            else:
-                inventory.quantity += first_batch_quantity
-                inventory.selling_price = wholesale_price
-                inventory.cost_price = production_cost
-                inventory.store_category_id = store_category.id
+            self.db.add(inventory)
 
             self.db.add(SupplierProductionBatch(
                 supplier_store_id=supplier_store_id,
@@ -138,8 +123,16 @@ class SupplierProductService:
                 image_url=product.image_url,
                 wholesale_price=inventory.selling_price,
                 stock_quantity=inventory.quantity,
-                reused_existing_product=reused_existing_product,
+                reused_existing_product=False,
             )
+        except IntegrityError as exc:
+            await self.db.rollback()
+            if image_path is not None and not committed:
+                image_path.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Mã vạch này đã tồn tại trên hệ thống. Vui lòng sử dụng mã vạch khác.",
+            ) from exc
         except Exception:
             await self.db.rollback()
             if image_path is not None and not committed:

@@ -37,16 +37,16 @@ class SupplierInventorySearchResponse(BaseModel):
 
 
 class SupplierStockUpdateRequest(BaseModel):
-    quantity: int | None = None
+    quantity: int | None = Field(default=None, ge=-2_147_483_647, le=2_147_483_647)
     mode: str = Field(default="absolute", pattern="^(absolute|delta)$")
     category_id: uuid.UUID | None = None
     wholesale_price: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     production_cost: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
-    min_stock_alert: int | None = Field(default=None, ge=0)
+    min_stock_alert: int | None = Field(default=None, ge=0, le=2_147_483_647)
 
 
 class SupplierStockAdjustmentRequest(BaseModel):
-    quantity: int
+    quantity: int = Field(ge=-2_147_483_647, le=2_147_483_647)
     mode: str = Field(default="absolute", pattern="^(absolute|delta)$")
 
 

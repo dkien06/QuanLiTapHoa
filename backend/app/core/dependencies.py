@@ -1,9 +1,8 @@
 import uuid
-from typing import AsyncGenerator
+from typing import Optional
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -12,13 +11,16 @@ from app.models.user import User
 from app.repository.user import UserRepository
 from app.schemas.auth import TokenPayload
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl = "/api/v1/auth/login")
+bearer_scheme = HTTPBearer(auto_error=False)
 """
-Nó thò tay vào Header của Request, tìm xem có Authorization: Bearer <chuỗi_token> không. Nếu có thì rút cái <chuỗi_token> đó ra đưa cho hàm get_current_user
-xử lý. Nếu không có thì ném ra lỗi 401.
+Lấy Bearer token từ Header Authorization: Bearer <token>.
+Dùng HTTPBearer giúp Swagger UI (/docs) nhập trực tiếp JWT Token ở nút Authorize.
 """
 
-async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db)) -> User:
+async def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User:
     """
     Dependency lấy thông tin User hiện tại từ JWT token gửi lên:
     1. Bóc token từ Header
@@ -31,6 +33,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
         detail="Không thể xác thực thông tin đăng nhập",
         headers={"WWW-Authenticate": "Bearer"}
     )
+
+    if credentials is None or not credentials.credentials:
+        raise credentials_exception
+
+    token = credentials.credentials
 
     try:
         payload = jwt.decode(

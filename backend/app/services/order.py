@@ -46,7 +46,7 @@ class OrderService:
         self.order_repo.add_order(sales_order)
         await self.order_repo.db.flush()
 
-        for item in data.items:
+        for item in sorted(data.items, key=lambda line: line.product_id):
             inventory = await self.order_repo.get_inventory_for_update(store_id, item.product_id)
 
             if not inventory:

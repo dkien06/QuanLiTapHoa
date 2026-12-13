@@ -126,7 +126,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       e.preventDefault();
       onClose();
     } else if (e.key === 'Enter') {
-      if (!isUnderpaid && !isProcessing) {
+      const canConfirm =
+        !isProcessing &&
+        (paymentMethod === 'CASH' ? !isUnderpaid : isQrPaidConfirmed);
+      if (canConfirm) {
         e.preventDefault();
         handleConfirm();
       }

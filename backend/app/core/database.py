@@ -5,14 +5,12 @@ from typing import AsyncGenerator
 
 engine = create_async_engine(
     settings.DATABASE_URL,
-    echo=True,
-    future=True
+    echo=settings.SQL_ECHO,
 )
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
-    autocommit = False,
     autoflush=True,
     expire_on_commit=False
 )
@@ -22,10 +20,7 @@ class Base(DeclarativeBase):
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with AsyncSessionLocal() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
+        yield session
 
 """
 [Client gửi Request tới]

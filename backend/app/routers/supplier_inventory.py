@@ -86,13 +86,21 @@ async def search_supplier_inventory(
     db: AsyncSession = Depends(get_db),
 ) -> SupplierInventorySearchResponse:
     await _require_supplier(current_user, db)
-    term = f"%{search.strip()}%"
+    trimmed = search.strip()
+    if not trimmed:
+        return SupplierInventorySearchResponse(items=[])
+    escaped = trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    term = f"%{escaped}%"
     result = await db.execute(
         _query()
         .join(Product, Product.id == StoreInventory.product_id)
         .where(
             StoreInventory.store_id == current_user.store_id,
-            or_(Product.original_name.ilike(term), Product.barcode.ilike(term)),
+            or_(
+                Product.original_name.ilike(term, escape="\\"),
+                Product.barcode.ilike(term, escape="\\"),
+                StoreInventory.custom_name.ilike(term, escape="\\"),
+            ),
         )
         .order_by(Product.original_name)
         .limit(limit)
@@ -142,7 +150,8 @@ async def update_supplier_stock(
         inventory.cost_price = payload.production_cost
     if payload.min_stock_alert is not None:
         inventory.low_stock_threshold = payload.min_stock_alert
-    if inventory.quantity <= inventory.low_stock_threshold:
+    stock_or_threshold_changed = payload.quantity is not None or payload.min_stock_alert is not None
+    if stock_or_threshold_changed and inventory.quantity <= inventory.low_stock_threshold:
         notification_service = NotificationService(
             notification_repo=NotificationRepository(db),
             user_repo=UserRepository(db),

@@ -1,7 +1,7 @@
 import type { Product, SaleOrderDraft, BankConfig, CreateOrderResult } from '../types/pos';
 import { MOCK_BANK_CONFIG, MOCK_MODE, requireMockMode } from '../mock/mockConfig';
 import { MOCK_ACTIVE_PRODUCTS } from '../mock/mockProducts';
-import api from './api';
+import api, { resolveAssetUrl } from './api';
 
 interface InventorySuggestionApiItem {
   product_id: string;
@@ -42,7 +42,7 @@ const mapSuggestion = (item: InventorySuggestionApiItem): Product => ({
   price: Number(item.selling_price),
   stockQuantity: item.stock_quantity,
   categoryName: item.category_name || undefined,
-  imageUrl: item.image_url || undefined,
+  imageUrl: resolveAssetUrl(item.image_url),
 });
 
 // Re-export từ mockConfig để các module khác vẫn có thể import qua posService
@@ -61,12 +61,20 @@ export const generateVietQRUrl = (
 };
 
 // Re-export từ mockProducts.ts để các module khác vẫn import được qua posService
+let sharedAudioContext: AudioContext | null = null;
+
 // Hàm phát âm thanh beep của máy quét mã vạch POS
 export const playScannerBeep = () => {
   try {
     const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
+    if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
+      sharedAudioContext = new AudioContextClass();
+    }
+    if (sharedAudioContext.state === 'suspended') {
+      void sharedAudioContext.resume();
+    }
+    const ctx = sharedAudioContext;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 

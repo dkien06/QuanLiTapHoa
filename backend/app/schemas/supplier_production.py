@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class SupplierProductionRequest(BaseModel):
     product_id: uuid.UUID
-    quantity: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=2_147_483_647)
 
 
 class SupplierProductionBatchResponse(BaseModel):

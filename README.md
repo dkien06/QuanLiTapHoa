@@ -93,11 +93,11 @@ Giải thích các flag:
 - `-d pos_db` → chọn database vừa tạo
 - `-f backend/app/core/grocery_supplier_schema.sql` → đọc và chạy file SQL có sẵn trong project
 
-> ✅ Nếu thành công, terminal sẽ hiện một loạt `CREATE TYPE`, `CREATE TABLE`, `CREATE INDEX` — không có dòng `ERROR` nào là được.
+> ✅ Nếu thành công, terminal sẽ hiện một loạt `CREATE TYPE`, `CREATE TABLE`, `CREATE INDEX` — không có dòng `ERROR` nào là được. *(Nếu bạn nâng cấp từ schema cũ trước đó, các file nâng cấp nằm trong `backend/app/core/migrations/`.)*
 
 ---
 
-### Bước 3: Cấu hình biến môi trường Backend
+### Bước 4: Cấu hình biến môi trường Backend
 
 Tạo file `.env` trong thư mục `backend/`:
 
@@ -123,7 +123,7 @@ SECRET_KEY=your_secret_key_here          # ← đổi thành chuỗi bí mật b
 
 ---
 
-### Bước 4: Cài đặt & chạy Backend
+### Bước 5: Cài đặt & chạy Backend
 
 > ⚠️ **Các lệnh dưới đây phải chạy từ thư mục `FastAPIProject/` (thư mục gốc), trừ bước khởi chạy server phải `cd` vào `backend/` trước.**
 
@@ -149,7 +149,7 @@ uvicorn app.main:app --reload --port 8000
 
 ---
 
-### Bước 5: Cài đặt & chạy Frontend   
+### Bước 6: Cài đặt & chạy Frontend   
 
 Mở **terminal mới** (giữ nguyên terminal backend đang chạy):
 
@@ -159,7 +159,7 @@ npm install
 npm run dev
 ```
 
-> ✅ **Kiểm tra:** Mở trình duyệt tại `http://localhost:5173` để xem giao diện.
+> ✅ **Kiểm tra:** Mở trình duyệt tại `http://localhost:3000` để xem giao diện.
 
 ---
 

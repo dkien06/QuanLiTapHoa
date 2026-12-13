@@ -10,6 +10,7 @@ import { MOCK_DEFAULT_USER } from '../../mock/mockConfig';
 import { authService } from '../../services/authService';
 import { supplierService } from '../../services/supplierService';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
+import { getApiErrorMessage } from '../../services/api';
 import { MOCK_MODE } from '../../mock/mockConfig';
 import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
 
@@ -22,6 +23,7 @@ export function SupplierOrdersPage() {
   const [reject, setReject] = useState<PurchaseOrderRecord>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [active] = useState<DashboardTab>('SUPPLIER_ORDERS');
 
   const loadOrders = useCallback(async () => {
@@ -30,7 +32,7 @@ export function SupplierOrdersPage() {
       const all = MOCK_MODE ? supplierService.getOrders(user.storeId) : await purchaseOrderService.listApiOrders();
       setOrders(all);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể tải đơn hàng.');
+      setError(getApiErrorMessage(reason, 'Không thể tải đơn hàng.'));
     }
   }, [user.storeId]);
 
@@ -41,6 +43,7 @@ export function SupplierOrdersPage() {
     status: 'CONFIRMED' | 'SHIPPING' | 'CANCELLED',
     reason?: string,
   ) => {
+    setUpdatingOrderId(orderId);
     try {
       setError('');
       if (MOCK_MODE) {
@@ -58,7 +61,9 @@ export function SupplierOrdersPage() {
       );
       setReject(undefined);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể cập nhật đơn.');
+      setError(getApiErrorMessage(reason, 'Không thể cập nhật đơn.'));
+    } finally {
+      setUpdatingOrderId(null);
     }
   };
 
@@ -84,7 +89,7 @@ export function SupplierOrdersPage() {
       <div className="space-y-5">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
-            Điều phối đơn B2B · FE-07
+            Điều phối đơn B2B
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Đơn đặt hàng & vận chuyển</h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -126,22 +131,30 @@ export function SupplierOrdersPage() {
                   key={order.id}
                   order={order}
                   counterpartyName={order.retailerName || 'Tiệm tạp hóa'}
-                  counterpartyDetail={`☎ ${order.retailerPhone || supplierService.getRetailerPhone(order.id)}`}
+                  counterpartyDetail={
+                    order.retailerPhone
+                      ? `☎ ${order.retailerPhone}`
+                      : MOCK_MODE
+                        ? `☎ ${supplierService.getRetailerPhone(order.id)}`
+                        : 'Chưa cập nhật SĐT'
+                  }
                   actions={
                     order.status === 'PENDING' ? (
                       <>
                         <button
                           type="button"
+                          disabled={updatingOrderId === order.id}
                           onClick={() => update(order.id, 'CONFIRMED')}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Check className="h-4 w-4" />
                           Xác nhận đơn
                         </button>
                         <button
                           type="button"
+                          disabled={updatingOrderId === order.id}
                           onClick={() => setReject(order)}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <X className="h-4 w-4" />
                           Hủy đơn
@@ -150,8 +163,9 @@ export function SupplierOrdersPage() {
                     ) : order.status === 'CONFIRMED' ? (
                       <button
                         type="button"
+                        disabled={updatingOrderId === order.id}
                         onClick={() => update(order.id, 'SHIPPING')}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Truck className="h-4 w-4" />
                         Lấy hàng

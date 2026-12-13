@@ -2,9 +2,15 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
     
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
     
 from app.models.enums import UserRole, StoreType
+
+
+def _validate_password_bytes(value: str) -> str:
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Mật khẩu không được vượt quá 72 byte UTF-8.")
+    return value
 
 
 """
@@ -12,7 +18,12 @@ Schemas cho đăng nhập
 """
 class UserLogin(BaseModel):
     username: str = Field(..., min_length=3, max_length=50, description="Tên đăng nhập")
-    password: str = Field(..., min_length=6, description="Mật khẩu thô")
+    password: str = Field(..., min_length=6, max_length=72, description="Mật khẩu thô")
+
+    @field_validator("password")
+    @classmethod
+    def check_password_bytes(cls, value: str) -> str:
+        return _validate_password_bytes(value)
 
 """
 Shemas cho token
@@ -62,16 +73,27 @@ schemas cho tạo tài khoản mới
 class RegisterOwnerRequest(BaseModel):
     store_name: str = Field(..., min_length=2, max_length=150, description="Ten cua hang")
     store_type: StoreType = Field(default=StoreType.GROCERY, description="Loai cua hang")
-    store_address: Optional[str] = Field(None, description="Dia chi")
-    store_phone: Optional[str] = Field(None, description= "SDT cua hang")
+    store_address: Optional[str] = Field(None, max_length=500, description="Dia chi")
+    store_phone: Optional[str] = Field(None, max_length=20, description="SDT cua hang")
 
     username: str = Field(..., min_length=3, max_length=50, description="Tên đăng nhập")
-    password: str = Field(..., min_length=6, description="Mật khẩu")
+    password: str = Field(..., min_length=6, max_length=72, description="Mật khẩu")
     full_name: str = Field(..., min_length=2, max_length=100, description="Họ và tên chủ quán")
-    phone: Optional[str] = Field(None, description="SĐT chủ quán")
+    phone: Optional[str] = Field(None, max_length=20, description="SĐT chủ quán")
+
+    @field_validator("password")
+    @classmethod
+    def check_password_bytes(cls, value: str) -> str:
+        return _validate_password_bytes(value)
+
 
 class StaffCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=50, description="Tên đăng nhập")
-    password: str = Field(..., min_length=6, description="Mật khẩu")
+    password: str = Field(..., min_length=6, max_length=72, description="Mật khẩu")
     full_name: str = Field(..., min_length=2, max_length=100, description="Họ và tên nhan vien")
-    phone: Optional[str] = Field(None, description="SĐT nhan vien")
+    phone: Optional[str] = Field(None, max_length=20, description="SĐT nhan vien")
+
+    @field_validator("password")
+    @classmethod
+    def check_password_bytes(cls, value: str) -> str:
+        return _validate_password_bytes(value)

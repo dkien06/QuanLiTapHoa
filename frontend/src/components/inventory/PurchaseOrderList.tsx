@@ -559,9 +559,17 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
                             <span className="text-[10px] text-emerald-700 font-semibold px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200/60">
                               Đã nhập kho
                             </span>
+                          ) : order.status === 'CONFIRMED' ? (
+                            <span className="text-[10px] text-blue-700 font-semibold px-2 py-0.5 rounded bg-blue-50 border border-blue-200/60">
+                              Chờ xưởng giao
+                            </span>
+                          ) : order.status === 'PENDING' ? (
+                            <span className="text-[10px] text-amber-700 font-semibold px-2 py-0.5 rounded bg-amber-50 border border-amber-200/60">
+                              Chờ duyệt
+                            </span>
                           ) : (
-                            <span className="text-[10px] text-slate-400 px-2 py-0.5 rounded bg-slate-100">
-                              {order.status === 'PENDING' ? 'Chờ duyệt' : 'Đã hủy'}
+                            <span className="text-[10px] text-rose-700 font-semibold px-2 py-0.5 rounded bg-rose-50 border border-rose-200/60">
+                              Đã hủy
                             </span>
                           )}
                         </div>

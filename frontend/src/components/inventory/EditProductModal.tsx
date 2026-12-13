@@ -37,7 +37,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     if (product && isOpen) {
       setSellingPriceInput(product.sellingPrice.toString());
       setMinAlertInput(product.minStockAlert.toString());
-      setCategoryId(product.categoryId || product.categoryName || '');
+      setCategoryId(product.categoryId || '');
       setErrorMsg(null);
     }
   }, [product, isOpen]);

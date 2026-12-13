@@ -380,7 +380,7 @@ export const PosPage: React.FC = () => {
             }}
             onCheckout={handleOpenCheckout}
             isDisabled={cartItems.length === 0}
-            allowTransfer={MOCK_MODE}
+            allowTransfer={true}
           />
         </div>
       </main>
@@ -398,7 +398,7 @@ export const PosPage: React.FC = () => {
         totalQuantity={summary.totalQuantity}
         onConfirmPayment={handleConfirmPayment}
         isProcessing={isProcessingCheckout}
-        allowTransfer={MOCK_MODE}
+        allowTransfer={true}
         errorMessage={checkoutError}
       />
 

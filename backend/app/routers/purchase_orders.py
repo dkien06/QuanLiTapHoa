@@ -105,17 +105,23 @@ async def list_order_suppliers(
         .order_by(Store.name)
     )
     suppliers = result.scalars().all()
-    responses = []
-    for supplier in suppliers:
+    supplier_ids = [supplier.id for supplier in suppliers]
+    catalog_by_supplier: dict[uuid.UUID, list[StoreInventory]] = {sid: [] for sid in supplier_ids}
+    if supplier_ids:
         inventory_result = await db.execute(
             select(StoreInventory)
             .options(
                 joinedload(StoreInventory.product).joinedload(Product.category),
             )
-            .where(StoreInventory.store_id == supplier.id, StoreInventory.quantity > 0)
+            .where(StoreInventory.store_id.in_(supplier_ids), StoreInventory.quantity > 0)
             .order_by(StoreInventory.updated_at.desc())
         )
-        catalog = inventory_result.unique().scalars().all()
+        for item in inventory_result.unique().scalars().all():
+            catalog_by_supplier[item.store_id].append(item)
+
+    responses = []
+    for supplier in suppliers:
+        catalog = catalog_by_supplier.get(supplier.id, [])
         responses.append(OrderSupplierResponse(
             id=supplier.id,
             name=supplier.name,
@@ -174,7 +180,8 @@ async def create_purchase_order(
     inventory_result = await db.execute(
         select(StoreInventory)
         .options(joinedload(StoreInventory.product))
-        .where(StoreInventory.store_id == supplier.id, StoreInventory.product_id.in_(product_ids))
+        .where(StoreInventory.store_id == supplier.id, StoreInventory.product_id.in_(sorted(product_ids)))
+        .order_by(StoreInventory.product_id)
         .with_for_update(of=StoreInventory)
     )
     inventory_by_product = {item.product_id: item for item in inventory_result.unique().scalars().all()}
@@ -253,7 +260,9 @@ async def update_purchase_order_status(
         raise HTTPException(status_code=409, detail="Không thể chuyển đơn sang trạng thái này.")
 
     item_result = await db.execute(
-        select(PurchaseOrderItem).where(PurchaseOrderItem.purchase_order_id == order.id)
+        select(PurchaseOrderItem)
+        .where(PurchaseOrderItem.purchase_order_id == order.id)
+        .order_by(PurchaseOrderItem.product_id)
     )
     order_items = item_result.scalars().all()
 

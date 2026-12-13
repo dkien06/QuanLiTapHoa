@@ -5,9 +5,7 @@ import {
   Boxes,
   CheckCircle2,
   FolderCog,
-  PackagePlus,
   RotateCcw,
-  ShoppingCart,
   Store,
   Truck,
 } from 'lucide-react';
@@ -220,16 +218,16 @@ export const InventoryPage: React.FC<InventoryPageProps> = ({ embeddedInDashboar
   const content = (
     <div className={isSupplier ? 'space-y-5' : embeddedInDashboard ? 'space-y-4' : 'flex-1 p-4 md:p-6 space-y-4 max-w-7xl mx-auto w-full'}>
       {isSupplier && <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-wider text-blue-600">Kho xưởng · FE-06</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Quản lý kho xưởng</h1><p className="mt-1 text-sm text-slate-500">Quản lý giá sỉ, danh mục và ngưỡng tồn.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-wider text-blue-600">Kho xưởng</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Quản lý kho xưởng</h1><p className="mt-1 text-sm text-slate-500">Quản lý giá sỉ, danh mục và ngưỡng tồn.</p></div>
         <button type="button" onClick={() => setCategoryManagerOpen(true)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><FolderCog className="h-4 w-4" />Danh mục kho ({categoryRecords.length})</button>
       </div>}
 
       {loadError && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><span>{loadError}</span><button type="button" onClick={() => void loadData()} className="shrink-0 font-semibold underline">Thử lại</button></div>}
       {toastMessage && <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />{toastMessage}</div>}
 
-      {!isSupplier && <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+      {!isSupplier && MOCK_MODE && <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs">
         <button type="button" onClick={() => setActiveSubTab('STOCK')} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold sm:flex-initial ${activeSubTab === 'STOCK' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}><Boxes className="h-4 w-4" /><span>Tồn kho cửa hàng</span><span className="rounded-full bg-blue-800 px-1.5 text-[10px]">{stats.totalProducts} mã</span></button>
-        {MOCK_MODE && <button type="button" onClick={() => setActiveSubTab('PURCHASE_ORDERS')} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold sm:flex-initial ${activeSubTab === 'PURCHASE_ORDERS' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}><Truck className="h-4 w-4" /><span>Đơn nhập hàng</span>{poStats.shippingCount + poStats.pendingCount + poStats.confirmedCount > 0 && <span className="rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-900">{poStats.shippingCount + poStats.pendingCount + poStats.confirmedCount} đơn</span>}</button>}
+        <button type="button" onClick={() => setActiveSubTab('PURCHASE_ORDERS')} className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold sm:flex-initial ${activeSubTab === 'PURCHASE_ORDERS' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}><Truck className="h-4 w-4" /><span>Đơn nhập hàng</span>{poStats.shippingCount + poStats.pendingCount + poStats.confirmedCount > 0 && <span className="rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-900">{poStats.shippingCount + poStats.pendingCount + poStats.confirmedCount} đơn</span>}</button>
       </div>}
 
       {(isSupplier || activeSubTab === 'STOCK') && <>
@@ -281,7 +279,7 @@ export const InventoryPage: React.FC<InventoryPageProps> = ({ embeddedInDashboar
       {!isSupplier && <CreatePurchaseOrderModal
         isOpen={createPOModalOpen}
         onClose={() => setCreatePOModalOpen(false)}
-        enableManual={MOCK_MODE}
+        enableManual={true}
         onB2BSuccess={(orderCode) => { setCreatePOModalOpen(false); void loadData(); showToast(`Đã gửi đơn đặt hàng #${orderCode} đến xưởng.`); }}
         onManualSuccess={(orderCode, name, quantity) => { setCreatePOModalOpen(false); void loadData(); showToast(`Đã nhập ${quantity} ${name}; đơn #${orderCode} hoàn tất.`); }}
       />}
@@ -305,11 +303,11 @@ export const InventoryPage: React.FC<InventoryPageProps> = ({ embeddedInDashboar
         <div className="h-5 w-px bg-slate-700" />
         <div className="flex items-center gap-2"><div className="rounded-lg bg-blue-600 p-1.5"><Store className="h-4 w-4" /></div><div><h1 className="text-sm font-bold leading-none">{user?.storeName || 'Cửa hàng'}</h1><span className="text-xs font-medium text-blue-300">Quản lý tồn kho & cảnh báo</span></div></div>
       </div>
-      <div className="flex items-center gap-2.5">
-        <button type="button" onClick={() => setCreatePOModalOpen(true)} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"><PackagePlus className="h-4 w-4" />+ Nhập hàng</button>
-        <button type="button" onClick={() => navigate('/pos')} className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"><ShoppingCart className="h-4 w-4" />Sang quầy thu ngân</button>
-        {MOCK_MODE && <button type="button" onClick={resetSampleData} title="Khôi phục dữ liệu mẫu" className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-slate-200"><RotateCcw className="h-4 w-4" /></button>}
-      </div>
+      {MOCK_MODE && (
+        <div className="flex items-center gap-2.5">
+          <button type="button" onClick={resetSampleData} title="Khôi phục dữ liệu mẫu" className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-slate-200"><RotateCcw className="h-4 w-4" /></button>
+        </div>
+      )}
     </header>}
     {content}
   </div>;

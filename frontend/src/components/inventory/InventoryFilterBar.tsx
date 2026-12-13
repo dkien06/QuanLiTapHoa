@@ -4,8 +4,6 @@ import {
   Search,
   X,
   AlertTriangle,
-  Boxes,
-  Layers,
   Filter,
   Plus,
 } from 'lucide-react';
@@ -43,51 +41,35 @@ export const InventoryFilterBar: React.FC<InventoryFilterBarProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      {/* 4 Mini KPI Cards Ribbon */}
+      {/* Mini KPI Cards Ribbon */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {/* Card 1: Tổng mã hàng */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Tổng Mặt Hàng</p>
-            <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
-              {stats.totalProducts} <span className="text-xs font-normal text-slate-500">mã</span>
-            </p>
-          </div>
-          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-200/60">
-            <Layers className="w-4 h-4" />
-          </div>
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-blue-500">
+          <p className="text-xs font-medium text-slate-500">Tổng Mặt Hàng</p>
+          <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
+            {stats.totalProducts} <span className="text-xs font-normal text-slate-500">mã</span>
+          </p>
         </div>
 
         {/* Card 2: Tổng tồn kho */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Tổng Số Lượng Tồn</p>
-            <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
-              {stats.totalStockQuantity.toLocaleString('vi-VN')}{' '}
-              <span className="text-xs font-normal text-slate-500">{stockUnitLabel}</span>
-            </p>
-          </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200/60">
-            <Boxes className="w-4 h-4" />
-          </div>
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-emerald-500">
+          <p className="text-xs font-medium text-slate-500">Tổng Số Lượng Tồn</p>
+          <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
+            {stats.totalStockQuantity.toLocaleString('vi-VN')}{' '}
+            <span className="text-xs font-normal text-slate-500">{stockUnitLabel}</span>
+          </p>
         </div>
 
         {/* Card 3: Cảnh báo sắp hết hàng */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-500">{lowStockLabel}</p>
-            <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-0.5">
-              {stats.lowStockCount}{' '}
-              <span className="text-xs font-medium text-amber-800">
-                ({stats.criticalCount} chạm đáy)
-              </span>
-            </p>
-          </div>
-          <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200/60">
-            <AlertTriangle className="w-4 h-4" />
-          </div>
+        <div className="bg-white p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-amber-500">
+          <p className="text-xs font-medium text-slate-500">{lowStockLabel}</p>
+          <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-0.5">
+            {stats.lowStockCount}{' '}
+            <span className="text-xs font-medium text-amber-800">
+              ({stats.criticalCount} chạm đáy)
+            </span>
+          </p>
         </div>
-
       </div>
 
       {/* Control Bar: Search + Category Filter + Low Stock Toggle */}
@@ -186,11 +168,11 @@ export const InventoryFilterBar: React.FC<InventoryFilterBarProps> = ({
             <button
               type="button"
               onClick={onOpenCreatePOModal}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs transition cursor-pointer shrink-0"
-              title="Tạo đơn nhập hàng mới (B2B hoặc Thủ công)"
+              className="px-4 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs transition cursor-pointer shrink-0"
+              title="Nhập hàng từ xưởng (B2B) hoặc nhập thủ công"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Nhập Hàng Mới</span>
+              <span>Nhập hàng vào kho</span>
             </button>
           )}
         </div>

@@ -45,7 +45,19 @@ class AnalyticsService:
           + 'all' hoặc None: không giới hạn thời gian
         """
         if start_date or end_date:
-            return start_date, end_date
+            normalized_start = (
+                start_date.astimezone(REPORT_TIMEZONE)
+                if start_date and start_date.tzinfo
+                else start_date.replace(tzinfo=REPORT_TIMEZONE) if start_date else None
+            )
+            normalized_end = (
+                end_date.astimezone(REPORT_TIMEZONE)
+                if end_date and end_date.tzinfo
+                else end_date.replace(tzinfo=REPORT_TIMEZONE) if end_date else None
+            )
+            if normalized_start and normalized_end and normalized_start > normalized_end:
+                raise ValueError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")
+            return normalized_start, normalized_end
 
         if not time_range or time_range.lower() == "all":
             return None, None
@@ -159,6 +171,17 @@ class AnalyticsService:
 
         cursor = self._floor_bucket(local_start, resolved_granularity)
         last_bucket = self._floor_bucket(local_end, resolved_granularity)
+        max_buckets = 500
+        if resolved_granularity == "hour":
+            estimated_buckets = int((last_bucket - cursor).total_seconds() // 3600) + 1
+        elif resolved_granularity == "day":
+            estimated_buckets = (last_bucket.date() - cursor.date()).days + 1
+        else:
+            estimated_buckets = (last_bucket.year - cursor.year) * 12 + (last_bucket.month - cursor.month) + 1
+        if estimated_buckets > max_buckets:
+            raise ValueError(
+                f"Khoảng thời gian quá lớn cho độ phân giải '{resolved_granularity}' (tối đa {max_buckets} mốc)."
+            )
         points = []
         while cursor <= last_bucket:
             row = values.get(self._bucket_key(cursor, resolved_granularity))
@@ -362,17 +385,18 @@ class AnalyticsService:
                 )
             )
 
-        # Xây dựng gợi ý kinh doanh thông minh tự động (Business Insight)
-        if len(category_items) >= 2 and total_revenue > 0:
-            top2_revenue = raw_categories[0]["revenue"] + raw_categories[1]["revenue"]
+        # Xây dựng gợi ý kinh doanh thông minh tự động (Business Insight) theo doanh thu
+        top_by_revenue = sorted(raw_categories, key=lambda c: c["revenue"], reverse=True)
+        if len(top_by_revenue) >= 2 and total_revenue > 0:
+            top2_revenue = top_by_revenue[0]["revenue"] + top_by_revenue[1]["revenue"]
             lead_pct = round(float((top2_revenue / total_revenue) * 100))
             insight = (
-                f"Các mặt hàng {category_items[0].name} & {category_items[1].name} chiếm {lead_pct}% "
+                f"Các mặt hàng {top_by_revenue[0]['name']} & {top_by_revenue[1]['name']} chiếm {lead_pct}% "
                 f"doanh số bán lẻ. Nên nhập thêm tồn kho an toàn trước cuối tuần."
             )
-        elif len(category_items) == 1:
+        elif len(top_by_revenue) == 1:
             insight = (
-                f"Hiện tại 100% doanh số tập trung vào ngành {category_items[0].name}. "
+                f"Hiện tại 100% doanh số tập trung vào ngành {top_by_revenue[0]['name']}. "
                 f"Bạn nên cân nhắc mở rộng thêm các mặt hàng đồ uống hoặc ăn vặt để đa dạng hóa nguồn thu."
             )
         else:

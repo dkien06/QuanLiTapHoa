@@ -10,7 +10,7 @@ from app.models.enums import PurchaseOrderStatus
 
 class PurchaseOrderCreateLine(BaseModel):
     product_id: uuid.UUID
-    quantity: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=2_147_483_647)
 
 
 class PurchaseOrderCreateRequest(BaseModel):

@@ -2,17 +2,33 @@ import uuid
 from decimal import Decimal
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models.enums import PaymentMethod
 
 class CheckoutItemRequest(BaseModel):
     product_id: uuid.UUID
-    quantity: int = Field(..., gt=0, description="Số lượng mua lớn hơn 0")
+    quantity: int = Field(..., gt=0, le=2_147_483_647, description="Số lượng mua lớn hơn 0")
 
 class CheckoutRequest(BaseModel):
     items: List[CheckoutItemRequest] = Field(..., min_length=1, description="Giỏ hàng có ít nhất 1 món")
     payment_method: PaymentMethod = Field(default=PaymentMethod.CASH, description="CASH hoặc TRANSFER")
-    discount_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
+    discount_amount: Decimal = Field(
+        default=Decimal("0.00"),
+        ge=0,
+        max_digits=14,
+        decimal_places=2,
+        allow_inf_nan=False,
+    )
+
+    @field_validator("items")
+    @classmethod
+    def check_unique_products(cls, items: List[CheckoutItemRequest]) -> List[CheckoutItemRequest]:
+        seen: set[uuid.UUID] = set()
+        for item in items:
+            if item.product_id in seen:
+                raise ValueError("Mỗi sản phẩm chỉ được xuất hiện một lần trong đơn hàng.")
+            seen.add(item.product_id)
+        return items
 
 
 class OrderItemResponse(BaseModel):

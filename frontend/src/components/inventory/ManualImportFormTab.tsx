@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { ManualImportPayload } from '../../types/purchaseOrder';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
 import { inventoryService } from '../../services/inventoryService';
+import { MOCK_MODE } from '../../mock/mockConfig';
 import { MOCK_MANUAL_IMPORT_DEFAULTS, MOCK_MANUAL_IMPORT_EXAMPLES, MOCK_MANUAL_IMPORT_SUPPLIERS } from '../../mock/mockPurchaseOrders';
 import {
   Boxes,
@@ -24,10 +25,10 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
   const [supplierName, setSupplierName] = useState<string>('');
   const [productName, setProductName] = useState<string>('');
   const [barcode, setBarcode] = useState<string>('');
-  const [unit, setUnit] = useState<string>(MOCK_MANUAL_IMPORT_DEFAULTS.unit);
-  const [quantityInput, setQuantityInput] = useState<string>(MOCK_MANUAL_IMPORT_DEFAULTS.quantity);
-  const [costPriceInput, setCostPriceInput] = useState<string>(MOCK_MANUAL_IMPORT_DEFAULTS.costPrice);
-  const [sellingPriceInput, setSellingPriceInput] = useState<string>(MOCK_MANUAL_IMPORT_DEFAULTS.sellingPrice);
+  const [unit, setUnit] = useState<string>(MOCK_MODE ? MOCK_MANUAL_IMPORT_DEFAULTS.unit : 'sản phẩm');
+  const [quantityInput, setQuantityInput] = useState<string>(MOCK_MODE ? MOCK_MANUAL_IMPORT_DEFAULTS.quantity : '');
+  const [costPriceInput, setCostPriceInput] = useState<string>(MOCK_MODE ? MOCK_MANUAL_IMPORT_DEFAULTS.costPrice : '');
+  const [sellingPriceInput, setSellingPriceInput] = useState<string>(MOCK_MODE ? MOCK_MANUAL_IMPORT_DEFAULTS.sellingPrice : '');
   const [note, setNote] = useState<string>('');
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

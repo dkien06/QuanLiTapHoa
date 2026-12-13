@@ -35,7 +35,7 @@ async def get_analytics_service(db: AsyncSession = Depends(get_db)) -> Analytics
     summary="Lấy tổng doanh thu",
 )
 async def get_financial_summary(
-    time_range: Optional[str] = Query(
+    time_range: Optional[Literal["today", "week", "month", "all"]] = Query(
         None,
         description="Khoảng thời gian thống kê: 'today' | 'week' | 'month' | 'all'",
         examples=["today", "week", "month", "all"],
@@ -54,12 +54,15 @@ async def get_financial_summary(
     """
     **API 1: Tổng doanh thu** từ các đơn bán hàng trong khoảng thời gian đã chọn.
     """
-    return await service.get_financial_summary(
-        store_id=current_user.store_id,
-        time_range=time_range,
-        start_date=start_date,
-        end_date=end_date,
-    )
+    try:
+        return await service.get_financial_summary(
+            store_id=current_user.store_id,
+            time_range=time_range,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @router.get(
@@ -69,7 +72,7 @@ async def get_financial_summary(
     summary="Doanh thu và số đơn theo giờ, ngày hoặc tháng",
 )
 async def get_revenue_series(
-    time_range: Optional[str] = Query(default=None, description="today | week | month | all"),
+    time_range: Optional[Literal["today", "week", "month", "all"]] = Query(default=None, description="today | week | month | all"),
     start_date: Optional[datetime] = Query(default=None),
     end_date: Optional[datetime] = Query(default=None),
     granularity: Literal["auto", "hour", "day", "month"] = Query(default="auto"),
@@ -98,7 +101,7 @@ async def get_revenue_series(
     summary="Lấy tổng số SP khác nhau đã bán, tổng đơn, tổng tồn kho và cảnh báo tồn kho thấp",
 )
 async def get_operations_summary(
-    time_range: Optional[str] = Query(
+    time_range: Optional[Literal["today", "week", "month", "all"]] = Query(
         None,
         description="Khoảng thời gian thống kê: 'today' | 'week' | 'month' | 'all'",
         examples=["today", "week", "month", "all"],
@@ -132,14 +135,17 @@ async def get_operations_summary(
     - **Cảnh báo tồn kho thấp** (`low_stock_count`): Số lượng sản phẩm có số tồn <= ngưỡng cảnh báo (`low_stock_threshold`).
     - **Danh sách chi tiết mặt hàng sắp hết hàng** (`low_stock_items`): Danh sách tên, mã vạch, số lượng còn lại và ngưỡng cảnh báo.
     """
-    return await service.get_operations_summary(
-        store_id=current_user.store_id,
-        time_range=time_range,
-        start_date=start_date,
-        end_date=end_date,
-        include_low_stock_items=include_low_stock_items,
-        low_stock_limit=low_stock_limit,
-    )
+    try:
+        return await service.get_operations_summary(
+            store_id=current_user.store_id,
+            time_range=time_range,
+            start_date=start_date,
+            end_date=end_date,
+            include_low_stock_items=include_low_stock_items,
+            low_stock_limit=low_stock_limit,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 # =====================================================================
@@ -152,7 +158,7 @@ async def get_operations_summary(
     summary="Lấy danh sách các sản phẩm bán chạy nhất trong kỳ",
 )
 async def get_top_selling_products(
-    time_range: Optional[str] = Query(
+    time_range: Optional[Literal["today", "week", "month", "all"]] = Query(
         None,
         description="Khoảng thời gian: 'today' | 'week' | 'month' | 'all'",
         examples=["today", "week", "month", "all"],
@@ -179,13 +185,16 @@ async def get_top_selling_products(
     - Xếp hạng theo số lượng bán ra (`sold_count DESC`).
     - Trả về tên, ngành hàng, số lượng đã bán, doanh thu, tồn kho thực tế, đơn vị và tỷ trọng xu hướng.
     """
-    return await service.get_top_selling_products(
-        store_id=current_user.store_id,
-        time_range=time_range,
-        start_date=start_date,
-        end_date=end_date,
-        limit=limit,
-    )
+    try:
+        return await service.get_top_selling_products(
+            store_id=current_user.store_id,
+            time_range=time_range,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 # =====================================================================
@@ -198,7 +207,7 @@ async def get_top_selling_products(
     summary="Lấy phân bổ mặt hàng đã bán theo từng ngành hàng",
 )
 async def get_category_distribution(
-    time_range: Optional[str] = Query(
+    time_range: Optional[Literal["today", "week", "month", "all"]] = Query(
         None,
         description="Khoảng thời gian: 'today' | 'week' | 'month' | 'all'",
         examples=["today", "week", "month", "all"],
@@ -220,9 +229,12 @@ async def get_category_distribution(
     - Tính tỷ lệ phần trăm (`%`) đóng góp và gán màu sắc trực quan.
     - Sinh gợi ý kinh doanh thông minh tự động (Business Insight).
     """
-    return await service.get_category_distribution(
-        store_id=current_user.store_id,
-        time_range=time_range,
-        start_date=start_date,
-        end_date=end_date,
-    )
+    try:
+        return await service.get_category_distribution(
+            store_id=current_user.store_id,
+            time_range=time_range,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
