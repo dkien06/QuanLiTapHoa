@@ -65,7 +65,6 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
   useEffect(() => {
     if (MOCK_MODE) return;
     let cancelled = false;
-    setLoading(true);
     supplierDashboardService.getDashboard(user.storeName)
       .then((data) => {
         if (cancelled) return;

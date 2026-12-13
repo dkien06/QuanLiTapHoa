@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Clock3, PackageCheck, Truck, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardShell } from '../../components/dashboard/DashboardShell';
 import type { DashboardTab } from '../../components/dashboard/Sidebar';
-import { OrderStatusSwitch, ORDER_TRACKING_STATUSES } from '../../components/orders/OrderStatusSwitch';
+import { OrderStatusSwitch } from '../../components/orders/OrderStatusSwitch';
+import { ORDER_TRACKING_STATUSES } from '../../components/orders/orderStatusConstants';
 import { PurchaseOrderCard } from '../../components/orders/PurchaseOrderCard';
 import { RejectOrderModal } from '../../components/supplier/RejectOrderModal';
 import { MOCK_DEFAULT_USER } from '../../mock/mockConfig';
@@ -33,17 +34,33 @@ export function SupplierOrdersPage() {
     ? ['CONFIRMED', 'SHIPPING']
     : undefined;
 
-  const loadOrders = useCallback(async () => {
+  const storeId = user.storeId;
+  const loadOrders = async () => {
     try {
       setError('');
-      const all = MOCK_MODE ? supplierService.getOrders(user.storeId) : await purchaseOrderService.listApiOrders();
+      const all = MOCK_MODE ? supplierService.getOrders(storeId) : await purchaseOrderService.listApiOrders();
       setOrders(all);
     } catch (reason) {
       setError(getApiErrorMessage(reason, 'Không thể tải đơn hàng.'));
     }
-  }, [user.storeId]);
+  };
 
-  useEffect(() => { void loadOrders(); }, [loadOrders]);
+  useEffect(() => {
+    let cancelled = false;
+    void (MOCK_MODE ? Promise.resolve(supplierService.getOrders(storeId)) : purchaseOrderService.listApiOrders())
+      .then((all) => {
+        if (!cancelled) {
+          setOrders(all);
+          setError('');
+        }
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setError(getApiErrorMessage(reason, 'Không thể tải đơn hàng.'));
+        }
+      });
+    return () => { cancelled = true; };
+  }, [storeId]);
 
   const update = async (
     orderId: string,

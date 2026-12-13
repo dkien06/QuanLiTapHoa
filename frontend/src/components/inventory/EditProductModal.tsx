@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import type { InventoryProduct, UpdateProductPayload } from '../../types/inventory';
 import type { StoreCategory } from '../../types/inventory';
 import {
@@ -18,31 +18,26 @@ interface EditProductModalProps {
   title?: string;
 }
 
-export const EditProductModal: React.FC<EditProductModalProps> = ({
+export const EditProductModal: React.FC<EditProductModalProps> = (props) => {
+  if (!props.isOpen || !props.product) return null;
+  return <EditProductModalContent key={props.product.id} {...props} product={props.product} />;
+};
+
+const EditProductModalContent: React.FC<
+  Omit<EditProductModalProps, 'product'> & { product: InventoryProduct }
+> = ({
   product,
-  isOpen,
   onClose,
   onSave,
   categories,
   priceLabel = 'Giá Bán Lẻ Niêm Yết (VNĐ):',
   title = 'Chỉnh Sửa Giá Bán & Ngưỡng Tồn',
 }) => {
-  const [sellingPriceInput, setSellingPriceInput] = useState<string>('');
-  const [minAlertInput, setMinAlertInput] = useState<string>('');
-  const [categoryId, setCategoryId] = useState('');
+  const [sellingPriceInput, setSellingPriceInput] = useState<string>(() => product.sellingPrice.toString());
+  const [minAlertInput, setMinAlertInput] = useState<string>(() => product.minStockAlert.toString());
+  const [categoryId, setCategoryId] = useState(() => product.categoryId || '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (product && isOpen) {
-      setSellingPriceInput(product.sellingPrice.toString());
-      setMinAlertInput(product.minStockAlert.toString());
-      setCategoryId(product.categoryId || '');
-      setErrorMsg(null);
-    }
-  }, [product, isOpen]);
-
-  if (!isOpen || !product) return null;
 
   const sellingPrice = parseFloat(sellingPriceInput) || 0;
   const minStockAlert = parseInt(minAlertInput, 10) || 0;

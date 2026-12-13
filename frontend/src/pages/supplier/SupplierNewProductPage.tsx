@@ -69,13 +69,7 @@ export function SupplierNewProductPage() {
   const [systemCategories, setSystemCategories] = useState<ProductCategoryOption[]>([]);
   const [supplierCategories, setSupplierCategories] = useState<ProductCategoryOption[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(!isStaff);
-  const [active, setActive] = useState<DashboardTab>(productionMode ? 'SUPPLIER_PRODUCTION' : 'NEW_PRODUCT');
-
-  useEffect(() => {
-    setActive(productionMode ? 'SUPPLIER_PRODUCTION' : 'NEW_PRODUCT');
-    setError('');
-    setSuccess('');
-  }, [productionMode]);
+  const active: DashboardTab = productionMode ? 'SUPPLIER_PRODUCTION' : 'NEW_PRODUCT';
 
   const updateField = (field: keyof typeof initialForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -142,8 +136,15 @@ export function SupplierNewProductPage() {
     else if (tab === 'CATALOG') navigate('/supplier/inventory');
     else if (tab === 'STAFF') navigate('/staff');
     else if (tab === 'SETTINGS') navigate('/settings');
-    else if (tab === 'NEW_PRODUCT' && !isStaff) setSearchParams({});
-    else if (tab === 'SUPPLIER_PRODUCTION') setSearchParams({ mode: 'production' });
+    else if (tab === 'NEW_PRODUCT' && !isStaff) {
+      setError('');
+      setSuccess('');
+      setSearchParams({});
+    } else if (tab === 'SUPPLIER_PRODUCTION') {
+      setError('');
+      setSuccess('');
+      setSearchParams({ mode: 'production' });
+    }
   };
 
   return (
@@ -371,8 +372,6 @@ function ProductionBatchForm({ onError, onSuccess }: { onError: (message: string
   useEffect(() => {
     const term = query.trim();
     if (!term || selected) {
-      setResults([]);
-      setSearching(false);
       return;
     }
     let cancelled = false;
@@ -420,12 +419,12 @@ function ProductionBatchForm({ onError, onSuccess }: { onError: (message: string
         {selected ? (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="min-w-0"><p className="truncate font-bold text-slate-900">{selected.name}</p><p className="mt-1 text-sm text-slate-600">Mã vạch: {selected.barcode} · Tồn hiện tại: {selected.availableQuantity.toLocaleString('vi-VN')} sản phẩm</p></div>
-            <button type="button" onClick={() => { setSelected(null); setQuery(''); }} aria-label="Chọn sản phẩm khác" className="rounded-lg p-2 text-slate-500 hover:bg-white"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { setSelected(null); setQuery(''); setResults([]); setSearching(false); }} aria-label="Chọn sản phẩm khác" className="rounded-lg p-2 text-slate-500 hover:bg-white"><X className="h-4 w-4" /></button>
           </div>
         ) : (
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-            <input autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nhập tên sản phẩm hoặc mã vạch" className={`${inputClass} pl-10`} />
+            <input autoComplete="off" value={query} onChange={(event) => { const next = event.target.value; setQuery(next); if (!next.trim()) { setResults([]); setSearching(false); } }} placeholder="Nhập tên sản phẩm hoặc mã vạch" className={`${inputClass} pl-10`} />
             {query.trim() && <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               {searching ? <p className="p-3 text-sm text-slate-500">Đang tìm sản phẩm…</p> : results.length ? results.map((item) => (
                 <button key={item.productId} type="button" onClick={() => { setSelected(item); setResults([]); onError(''); }} className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50">

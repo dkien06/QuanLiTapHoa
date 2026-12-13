@@ -1,16 +1,5 @@
 import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
-
-export const ORDER_TRACKING_STATUSES: {
-  status: PurchaseOrderStatus;
-  label: string;
-  tone: 'amber' | 'blue' | 'violet' | 'emerald' | 'rose';
-}[] = [
-  { status: 'PENDING', label: 'Cần xác nhận', tone: 'amber' },
-  { status: 'CONFIRMED', label: 'Cần lấy hàng', tone: 'blue' },
-  { status: 'SHIPPING', label: 'Đang giao hàng', tone: 'violet' },
-  { status: 'RECEIVED', label: 'Đã giao thành công', tone: 'emerald' },
-  { status: 'CANCELLED', label: 'Đã hủy', tone: 'rose' },
-];
+import { ORDER_TRACKING_STATUSES } from './orderStatusConstants';
 
 const selectedTone: Record<(typeof ORDER_TRACKING_STATUSES)[number]['tone'], string> = {
   amber: 'bg-amber-100 text-amber-800',

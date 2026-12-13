@@ -1,22 +1,33 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { DashboardPage } from './pages/dashboard/DashboardPage';
-import { PosPage } from './pages/store/PosPage';
-import { InventoryPage } from './pages/store/InventoryPage';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
-import { SupplierOrdersPage } from './pages/supplier/SupplierOrdersPage';
-import { StoreOrdersPage } from './pages/store/StoreOrdersPage';
-import { SupplierNewProductPage } from './pages/supplier/SupplierNewProductPage';
-import { StoreStatisticPage } from './pages/store/StoreStatisticPage';
-import { SettingsPage } from './pages/settings/SettingsPage';
-import { StaffManagementPage } from './pages/staff/StaffManagementPage';
 import { authService } from './services/authService';
+
+const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const PosPage = lazy(() => import('./pages/store/PosPage').then((m) => ({ default: m.PosPage })));
+const InventoryPage = lazy(() => import('./pages/store/InventoryPage').then((m) => ({ default: m.InventoryPage })));
+const SupplierOrdersPage = lazy(() => import('./pages/supplier/SupplierOrdersPage').then((m) => ({ default: m.SupplierOrdersPage })));
+const StoreOrdersPage = lazy(() => import('./pages/store/StoreOrdersPage').then((m) => ({ default: m.StoreOrdersPage })));
+const SupplierNewProductPage = lazy(() => import('./pages/supplier/SupplierNewProductPage').then((m) => ({ default: m.SupplierNewProductPage })));
+const StoreStatisticPage = lazy(() => import('./pages/store/StoreStatisticPage').then((m) => ({ default: m.StoreStatisticPage })));
+const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const StaffManagementPage = lazy(() => import('./pages/staff/StaffManagementPage').then((m) => ({ default: m.StaffManagementPage })));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen bg-slate-900 flex items-center justify-center text-xs text-slate-400">
+      Đang tải trang...
+    </div>
+  );
+}
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route
@@ -62,7 +73,8 @@ function App() {
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         {/* Catch all wildcards redirect to /dashboard */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

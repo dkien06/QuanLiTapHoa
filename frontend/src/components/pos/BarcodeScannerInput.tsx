@@ -1,9 +1,13 @@
-import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef, useCallback, lazy, Suspense } from 'react';
 import type { Product } from '../../types/pos';
 import { posService, playScannerBeep } from '../../services/posService';
 import { getApiErrorMessage } from '../../services/api';
 import { MOCK_MODE } from '../../mock/mockConfig';
-import { CameraBarcodeModal, type CameraScanOutcome } from './CameraBarcodeModal';
+import type { CameraScanOutcome } from './CameraBarcodeModal';
+
+const CameraBarcodeModal = lazy(() =>
+  import('./CameraBarcodeModal').then((m) => ({ default: m.CameraBarcodeModal })),
+);
 import { Barcode, Search, AlertCircle, Sparkles, CheckCircle2, Camera } from 'lucide-react';
 
 export interface BarcodeScannerInputRef {
@@ -375,11 +379,13 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
         </div>}
 
         {isCameraOpen && !suspendCamera && (
-          <CameraBarcodeModal
-            isOpen
-            onClose={handleCloseCamera}
-            onBarcodeScanned={handleCameraBarcodeScanned}
-          />
+          <Suspense fallback={null}>
+            <CameraBarcodeModal
+              isOpen
+              onClose={handleCloseCamera}
+              onBarcodeScanned={handleCameraBarcodeScanned}
+            />
+          </Suspense>
         )}
       </div>
     );

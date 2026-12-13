@@ -34,8 +34,12 @@ interface CheckoutModalProps {
   isProcessing?: boolean;
 }
 
-export const CheckoutModal: React.FC<CheckoutModalProps> = ({
-  isOpen,
+export const CheckoutModal: React.FC<CheckoutModalProps> = (props) => {
+  if (!props.isOpen) return null;
+  return <CheckoutModalContent key={props.orderCode} {...props} />;
+};
+
+const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
   onClose,
   orderCode,
   finalTotal,
@@ -47,29 +51,21 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   errorMessage = null,
 }) => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
-  const [customerPaidInput, setCustomerPaidInput] = useState<string>('');
+  const [customerPaidInput, setCustomerPaidInput] = useState<string>(() =>
+    finalTotal > 0 ? finalTotal.toString() : '',
+  );
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isQrPaidConfirmed, setIsQrPaidConfirmed] = useState<boolean>(false);
   const cashInputRef = useRef<HTMLInputElement>(null);
 
-  // Khi modal mở, tự động gán giá trị mặc định và focus
+  // Focus ô nhập tiền khách đưa khi modal mở
   useEffect(() => {
-    if (isOpen) {
-      setPaymentMethod('CASH');
-      setCustomerPaidInput(finalTotal > 0 ? finalTotal.toString() : '');
-      setIsQrPaidConfirmed(false);
-      setCopiedField(null);
-
-      // Focus ô nhập tiền khách đưa
-      const timer = setTimeout(() => {
-        cashInputRef.current?.focus();
-        cashInputRef.current?.select();
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen, finalTotal]);
-
-  if (!isOpen) return null;
+    const timer = setTimeout(() => {
+      cashInputRef.current?.focus();
+      cashInputRef.current?.select();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, []);
 
   const customerPaid = parseFloat(customerPaidInput) || 0;
   const isUnderpaid = paymentMethod === 'CASH' && customerPaid < finalTotal;

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
 import { PurchaseOrderDetailModal } from './PurchaseOrderDetailModal';
-import { OrderStatusSwitch, ORDER_TRACKING_STATUSES } from '../orders/OrderStatusSwitch';
+import { OrderStatusSwitch } from '../orders/OrderStatusSwitch';
+import { ORDER_TRACKING_STATUSES } from '../orders/orderStatusConstants';
 import { PurchaseOrderCard } from '../orders/PurchaseOrderCard';
 import { MOCK_MODE } from '../../mock/mockConfig';
 import {
@@ -94,7 +95,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   }, [selectedStatus, keyword]);
 
   useEffect(() => {
-    loadOrders();
+    void Promise.resolve().then(() => loadOrders());
   }, [loadOrders]);
 
   // Status Filter tabs

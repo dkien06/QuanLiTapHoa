@@ -14,22 +14,23 @@ interface CreatePurchaseOrderModalProps {
   enableManual?: boolean;
 }
 
-export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> = ({
+export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> = (props) => {
+  if (!props.isOpen) return null;
+  const defaultTab: PurchaseOrderTab = (props.enableManual ?? true) ? (props.initialTab ?? 'B2B') : 'B2B';
+  return <CreatePurchaseOrderModalContent key={defaultTab} {...props} defaultTab={defaultTab} />;
+};
+
+const CreatePurchaseOrderModalContent: React.FC<
+  CreatePurchaseOrderModalProps & { defaultTab: PurchaseOrderTab }
+> = ({
   isOpen,
   onClose,
   onB2BSuccess,
   onManualSuccess,
-  initialTab = 'B2B',
   enableManual = true,
+  defaultTab,
 }) => {
-  const [activeTab, setActiveTab] = useState<PurchaseOrderTab>(initialTab);
-
-  // Synchronize tab if initialTab changes when opening
-  useEffect(() => {
-    if (isOpen) {
-              setActiveTab(enableManual ? initialTab : 'B2B');
-    }
-  }, [isOpen, initialTab, enableManual]);
+  const [activeTab, setActiveTab] = useState<PurchaseOrderTab>(defaultTab);
 
   // Handle ESC key to close
   useEffect(() => {
@@ -41,8 +42,6 @@ export const CreatePurchaseOrderModal: React.FC<CreatePurchaseOrderModalProps> =
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
 
   return (
     <div

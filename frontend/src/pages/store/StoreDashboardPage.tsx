@@ -75,7 +75,7 @@ export function StoreDashboardPage({ user, onLogout }: StoreDashboardPageProps) 
   }, [timeRange]);
 
   useEffect(() => {
-    void fetchDashboardMetrics();
+    void Promise.resolve().then(() => fetchDashboardMetrics());
   }, [fetchDashboardMetrics]);
 
   const renderOverview = () => (

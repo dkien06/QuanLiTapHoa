@@ -66,7 +66,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    void verifySession();
+    void Promise.resolve().then(() => verifySession());
   }, [verifySession]);
 
   if (isValidating) {

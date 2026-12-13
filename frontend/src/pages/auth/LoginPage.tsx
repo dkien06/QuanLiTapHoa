@@ -14,7 +14,9 @@ export const LoginPage: React.FC = () => {
   const [generalMessage, setGeneralMessage] = useState<{
     type: 'success' | 'error';
     text: string;
-  } | null>(null);
+  } | null>(() =>
+    location.state?.message ? { type: 'success', text: location.state.message } : null,
+  );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -23,12 +25,7 @@ export const LoginPage: React.FC = () => {
     if (user && localStorage.getItem('token')) {
       navigate(getDefaultRoute(user), { replace: true });
     }
-
-    // Nhận thông báo thành công nếu được chuyển hướng từ Đăng ký
-    if (location.state?.message) {
-      setGeneralMessage({ type: 'success', text: location.state.message });
-    }
-  }, [navigate, location]);
+  }, [navigate]);
 
   const handleLogin = async (credentials: LoginCredentials) => {
     setIsLoading(true);

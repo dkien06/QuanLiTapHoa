@@ -107,7 +107,9 @@ export const InventoryPage: React.FC<InventoryPageProps> = ({ embeddedInDashboar
     }
   }, [keyword, selectedCategory, onlyLowStock, page, pageSize, isSupplier]);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    void Promise.resolve().then(() => loadData());
+  }, [loadData]);
 
   const showToast = (message: string) => {
     setToastMessage(message);

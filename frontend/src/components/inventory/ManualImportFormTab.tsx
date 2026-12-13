@@ -39,7 +39,6 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
   useEffect(() => {
     const trimmed = barcode.trim().toLowerCase();
     if (trimmed.length < 6) {
-      setMatchedProductNotice(null);
       return;
     }
     let active = true;
@@ -173,7 +172,11 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
               <input
                 type="text"
                 value={barcode}
-                onChange={(e) => setBarcode(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBarcode(val);
+                  if (val.trim().length < 6) setMatchedProductNotice(null);
+                }}
                 placeholder="Quét mã hoặc gõ mã..."
                 className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 required
