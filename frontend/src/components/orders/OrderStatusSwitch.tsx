@@ -26,11 +26,13 @@ export function OrderStatusSwitch({
     ? ORDER_TRACKING_STATUSES.filter((item) => allowedStatuses.includes(item.status))
     : ORDER_TRACKING_STATUSES;
   const gridColsClass =
-    visibleStatuses.length <= 2
-      ? 'grid-cols-2 sm:grid-cols-2'
-      : visibleStatuses.length === 5
-        ? 'grid-cols-2 sm:grid-cols-5'
-        : 'grid-cols-2 sm:grid-cols-4';
+    visibleStatuses.length <= 1
+      ? 'grid-cols-1'
+      : visibleStatuses.length === 2
+        ? 'grid-cols-2 sm:grid-cols-2'
+        : visibleStatuses.length === 5
+          ? 'grid-cols-2 sm:grid-cols-5'
+          : 'grid-cols-2 sm:grid-cols-4';
 
   return (
     <div

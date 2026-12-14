@@ -27,6 +27,7 @@ interface PurchaseOrderListProps {
   onOrderReceivedSuccess?: (orderCode: string) => void;
   trackingMode?: boolean;
   initialStatus?: PurchaseOrderStatus | 'ALL';
+  allowedStatuses?: PurchaseOrderStatus[];
 }
 
 export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
@@ -34,6 +35,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   onOrderReceivedSuccess,
   trackingMode = false,
   initialStatus,
+  allowedStatuses,
 }) => {
   const [selectedStatus, setSelectedStatus] = useState<string>(
     initialStatus ?? (trackingMode ? 'PENDING' : 'ALL'),
@@ -66,12 +68,21 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
     setLoadError('');
     try {
     if (MOCK_MODE) {
-      setOrders(purchaseOrderService.getFilteredOrders({ status: selectedStatus, keyword }));
-      setAllOrders(purchaseOrderService.getOrderHistory());
+      const mockHistory = purchaseOrderService.getOrderHistory();
+      const allowedAll = allowedStatuses?.length
+        ? mockHistory.filter((order) => allowedStatuses.includes(order.status))
+        : mockHistory;
+      setOrders(purchaseOrderService.getFilteredOrders({ status: selectedStatus, keyword }).filter((order) =>
+        !allowedStatuses?.length || allowedStatuses.includes(order.status),
+      ));
+      setAllOrders(allowedAll);
       setStats(purchaseOrderService.getOrderStats());
       return;
     }
-    const all = await purchaseOrderService.listApiOrders();
+    const fetched = await purchaseOrderService.listApiOrders();
+    const all = allowedStatuses?.length
+      ? fetched.filter((order) => allowedStatuses.includes(order.status))
+      : fetched;
     const query = keyword.trim().toLocaleLowerCase();
     setAllOrders(all);
     setOrders(all.filter((order) =>
@@ -92,7 +103,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Không thể tải đơn hàng.');
     }
-  }, [selectedStatus, keyword]);
+  }, [selectedStatus, keyword, allowedStatuses]);
 
   useEffect(() => {
     void Promise.resolve().then(() => loadOrders());
@@ -281,7 +292,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
       {/* Filter and Search Bar */}
       <div className={trackingMode ? 'space-y-3' : 'bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs space-y-3'}>
         {/* Status Filter Tabs */}
-        {trackingMode ? <OrderStatusSwitch orders={allOrders} selectedStatus={selectedStatus as PurchaseOrderStatus} onSelect={(status) => { setSelectedStatus(status); setPage(1); }} /> : <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2.5">
+        {trackingMode ? <OrderStatusSwitch orders={allOrders} selectedStatus={selectedStatus as PurchaseOrderStatus} onSelect={(status) => { setSelectedStatus(status); setPage(1); }} allowedStatuses={allowedStatuses} /> : <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-2.5">
           {statusTabs.map((tab) => {
             const isActive = selectedStatus === tab.id;
             return (

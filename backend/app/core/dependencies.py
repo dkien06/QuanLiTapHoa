@@ -158,6 +158,7 @@ def require_store_type(*allowed_types: StoreType, owner_only: bool = False):
     return _dependency
 
 
+require_store_owner = require_store_type(StoreType.GROCERY, StoreType.SUPPLIER, owner_only=True)
 require_grocery_user = require_store_type(StoreType.GROCERY)
 require_grocery_owner = require_store_type(StoreType.GROCERY, owner_only=True)
 require_supplier_user = require_store_type(StoreType.SUPPLIER)

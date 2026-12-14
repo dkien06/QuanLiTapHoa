@@ -1,21 +1,5 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  AlertCircle,
-  Boxes,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Factory,
-  KeyRound,
-  Loader2,
-  MapPin,
-  Phone,
-  Save,
-  Shield,
-  Store,
-  User as UserIcon,
-} from 'lucide-react';
 import { DashboardShell } from '../../components/dashboard/DashboardShell';
 import type { DashboardTab } from '../../components/dashboard/Sidebar';
 import { MOCK_DEFAULT_USER } from '../../mock/mockConfig';
@@ -353,8 +337,7 @@ export const SettingsPage: React.FC = () => {
                 : 'Cập nhật thông tin hồ sơ cá nhân và mật khẩu đăng nhập của bạn.'}
             </p>
           </div>
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-2xs">
-            <Shield className="h-3.5 w-3.5 text-blue-600" />
+          <span className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-2xs">
             {user.role === 'OWNER'
               ? isSupplier
                 ? 'Chủ xưởng (OWNER)'
@@ -375,7 +358,6 @@ export const SettingsPage: React.FC = () => {
             onClick={() => setActiveTab('PROFILE')}
             className={tabButtonClass('PROFILE')}
           >
-            <UserIcon className="h-4 w-4" />
             <span>Tài khoản cá nhân</span>
           </button>
 
@@ -388,11 +370,6 @@ export const SettingsPage: React.FC = () => {
                 onClick={() => setActiveTab('STORE')}
                 className={tabButtonClass('STORE')}
               >
-                {isSupplier ? (
-                  <Factory className="h-4 w-4" />
-                ) : (
-                  <Store className="h-4 w-4" />
-                )}
                 <span>{isSupplier ? 'Thông tin Xưởng' : 'Thông tin Cửa hàng'}</span>
               </button>
 
@@ -403,7 +380,6 @@ export const SettingsPage: React.FC = () => {
                 onClick={() => setActiveTab('INVENTORY')}
                 className={tabButtonClass('INVENTORY')}
               >
-                <Boxes className="h-4 w-4" />
                 <span>Cấu hình tồn kho</span>
               </button>
             </>
@@ -412,10 +388,7 @@ export const SettingsPage: React.FC = () => {
 
         {loadError && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{loadError}</span>
-            </div>
+            <span>{loadError}</span>
             <button
               type="button"
               onClick={handleRetryLoad}
@@ -428,7 +401,6 @@ export const SettingsPage: React.FC = () => {
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white py-16 text-slate-500">
-            <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
             <p className="text-xs font-medium">Đang tải cấu hình...</p>
           </div>
         ) : (
@@ -437,16 +409,11 @@ export const SettingsPage: React.FC = () => {
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Hồ sơ cá nhân */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-5">
-                  <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                      <UserIcon className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">Hồ sơ cá nhân</h4>
-                      <p className="text-xs text-slate-500">
-                        Cập nhật họ tên hiển thị và số điện thoại liên hệ.
-                      </p>
-                    </div>
+                  <div className="border-b border-slate-100 pb-4">
+                    <h4 className="text-sm font-bold text-slate-900">Hồ sơ cá nhân</h4>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Cập nhật họ tên hiển thị và số điện thoại liên hệ.
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs">
@@ -494,30 +461,22 @@ export const SettingsPage: React.FC = () => {
                       >
                         Số điện thoại
                       </label>
-                      <div className="relative">
-                        <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                          id="profile-phone"
-                          type="tel"
-                          maxLength={20}
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="Ví dụ: 0901234567"
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3.5 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                        />
-                      </div>
+                      <input
+                        id="profile-phone"
+                        type="tel"
+                        maxLength={20}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Ví dụ: 0901234567"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
                     </div>
 
                     <button
                       type="submit"
                       disabled={isSavingProfile}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      className="inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     >
-                      {isSavingProfile ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
                       <span>{isSavingProfile ? 'Đang lưu...' : 'Lưu thông tin cá nhân'}</span>
                     </button>
                   </form>
@@ -525,16 +484,11 @@ export const SettingsPage: React.FC = () => {
 
                 {/* Đổi mật khẩu */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-5">
-                  <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                      <KeyRound className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">Đổi mật khẩu</h4>
-                      <p className="text-xs text-slate-500">
-                        Mật khẩu mới cần tối thiểu 6 ký tự và khác mật khẩu hiện tại.
-                      </p>
-                    </div>
+                  <div className="border-b border-slate-100 pb-4">
+                    <h4 className="text-sm font-bold text-slate-900">Đổi mật khẩu</h4>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Mật khẩu mới cần tối thiểu 6 ký tự và khác mật khẩu hiện tại.
+                    </p>
                   </div>
 
                   {passwordFeedback && <FeedbackBanner feedback={passwordFeedback} />}
@@ -573,13 +527,8 @@ export const SettingsPage: React.FC = () => {
                     <button
                       type="submit"
                       disabled={isChangingPassword}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      className="inline-flex w-full items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     >
-                      {isChangingPassword ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <KeyRound className="h-4 w-4" />
-                      )}
                       <span>{isChangingPassword ? 'Đang cập nhật...' : 'Đổi mật khẩu'}</span>
                     </button>
                   </form>
@@ -589,22 +538,13 @@ export const SettingsPage: React.FC = () => {
 
             {isOwner && effectiveTab === 'STORE' && (
               <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-5">
-                <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                    {isSupplier ? (
-                      <Factory className="h-5 w-5" />
-                    ) : (
-                      <Store className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      Thông tin {facilityLabel}
-                    </h4>
-                    <p className="text-xs text-slate-500">
-                      Cập nhật tên, số điện thoại và địa chỉ hiển thị trên hệ thống và đơn hàng B2B.
-                    </p>
-                  </div>
+                <div className="border-b border-slate-100 pb-4">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    Thông tin {facilityLabel}
+                  </h4>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Cập nhật tên, số điện thoại và địa chỉ hiển thị trên hệ thống và đơn hàng B2B.
+                  </p>
                 </div>
 
                 {storeFeedback && <FeedbackBanner feedback={storeFeedback} />}
@@ -641,18 +581,15 @@ export const SettingsPage: React.FC = () => {
                       >
                         Số điện thoại liên hệ
                       </label>
-                      <div className="relative">
-                        <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                          id="store-phone"
-                          type="tel"
-                          maxLength={20}
-                          value={storePhone}
-                          onChange={(e) => setStorePhone(e.target.value)}
-                          placeholder="Ví dụ: 02838154064"
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3.5 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                        />
-                      </div>
+                      <input
+                        id="store-phone"
+                        type="tel"
+                        maxLength={20}
+                        value={storePhone}
+                        onChange={(e) => setStorePhone(e.target.value)}
+                        placeholder="Ví dụ: 02838154064"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
                     </div>
                   </div>
 
@@ -663,31 +600,23 @@ export const SettingsPage: React.FC = () => {
                     >
                       Địa chỉ
                     </label>
-                    <div className="relative">
-                      <MapPin className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                      <textarea
-                        id="store-address"
-                        rows={3}
-                        maxLength={500}
-                        value={storeAddress}
-                        onChange={(e) => setStoreAddress(e.target.value)}
-                        placeholder="Nhập địa chỉ cụ thể..."
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3.5 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                      />
-                    </div>
+                    <textarea
+                      id="store-address"
+                      rows={3}
+                      maxLength={500}
+                      value={storeAddress}
+                      onChange={(e) => setStoreAddress(e.target.value)}
+                      placeholder="Nhập địa chỉ cụ thể..."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
                   </div>
 
                   <div className="flex justify-end pt-1">
                     <button
                       type="submit"
                       disabled={isSavingStore}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     >
-                      {isSavingStore ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
                       <span>
                         {isSavingStore
                           ? 'Đang lưu...'
@@ -701,19 +630,14 @@ export const SettingsPage: React.FC = () => {
 
             {isOwner && effectiveTab === 'INVENTORY' && (
               <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-5">
-                <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                    <Boxes className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      Cấu hình tồn kho mặc định
-                    </h4>
-                    <p className="text-xs text-slate-500">
-                      Thiết lập ngưỡng cảnh báo sắp hết hàng mặc định cho các mặt hàng mới nhập vào{' '}
-                      {isSupplier ? 'kho xưởng' : 'kho cửa hàng'}.
-                    </p>
-                  </div>
+                <div className="border-b border-slate-100 pb-4">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    Cấu hình tồn kho mặc định
+                  </h4>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Thiết lập ngưỡng cảnh báo sắp hết hàng mặc định cho các mặt hàng mới nhập vào{' '}
+                    {isSupplier ? 'kho xưởng' : 'kho cửa hàng'}.
+                  </p>
                 </div>
 
                 {thresholdFeedback && <FeedbackBanner feedback={thresholdFeedback} />}
@@ -764,13 +688,8 @@ export const SettingsPage: React.FC = () => {
                     <button
                       type="submit"
                       disabled={isSavingThreshold}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     >
-                      {isSavingThreshold ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
                       <span>
                         {isSavingThreshold ? 'Đang lưu...' : 'Lưu cấu hình tồn kho'}
                       </span>
@@ -818,15 +737,15 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-10 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-14 text-xs text-slate-900 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
       />
       <button
         type="button"
         onClick={onToggleVisible}
         aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 cursor-pointer"
       >
-        {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        {visible ? 'Ẩn' : 'Hiện'}
       </button>
     </div>
   </div>
@@ -834,17 +753,12 @@ const PasswordField: React.FC<PasswordFieldProps> = ({
 
 const FeedbackBanner: React.FC<{ feedback: FeedbackState }> = ({ feedback }) => (
   <div
-    className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
       feedback.type === 'success'
         ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
         : 'border-rose-200 bg-rose-50 text-rose-700'
     }`}
   >
-    {feedback.type === 'success' ? (
-      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-    ) : (
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-    )}
     <span>{feedback.message}</span>
   </div>
 );

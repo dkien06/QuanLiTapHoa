@@ -169,7 +169,11 @@ async def list_purchase_orders(
             stmt = stmt.where(PurchaseOrder.status == order_status)
     else:
         stmt = stmt.where(PurchaseOrder.grocery_store_id == current_user.store_id)
-        if order_status is not None:
+        if current_user.role != UserRole.OWNER:
+            if order_status is not None and order_status != PurchaseOrderStatus.SHIPPING:
+                return []
+            stmt = stmt.where(PurchaseOrder.status == PurchaseOrderStatus.SHIPPING)
+        elif order_status is not None:
             stmt = stmt.where(PurchaseOrder.status == order_status)
     stmt = stmt.order_by(PurchaseOrder.created_at.desc())
     orders = (await db.execute(stmt)).unique().scalars().all()

@@ -20,17 +20,8 @@ import { CartTable } from '../../components/pos/CartTable';
 import { CartSummary } from '../../components/pos/CartSummary';
 import { CheckoutModal } from '../../components/pos/CheckoutModal';
 import { ReceiptPreviewModal } from '../../components/pos/ReceiptPreviewModal';
-import {
-  Store,
-  Clock,
-  ArrowLeft,
-  UserCheck,
-  Maximize2,
-  Minimize2,
-  ClipboardList,
-  LogOut,
-  Settings,
-} from 'lucide-react';
+import { DashboardShell } from '../../components/dashboard/DashboardShell';
+import type { DashboardTab } from '../../components/dashboard/Sidebar';
 
 const generateNewOrderCode = () => {
   return `HD${Math.floor(100000 + Math.random() * 900000)}`;
@@ -301,102 +292,36 @@ export const PosPage: React.FC = () => {
     navigate('/login', { replace: true });
   };
 
-  return (
-    <div className="min-h-screen bg-slate-100 flex flex-col select-none text-slate-800">
-      {/* Top POS Header Bar */}
-      <header className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between shadow-md shrink-0 border-b border-slate-800">
-        <div className="flex items-center space-x-3">
-          {isStaff ? (
-            <button
-              type="button"
-              onClick={() => navigate('/store/orders')}
-              className="p-1.5 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl transition cursor-pointer flex items-center gap-1.5 text-xs font-medium"
-              title="Mở danh sách đơn hàng đang giao tới"
-            >
-              <ClipboardList className="w-4 h-4 text-blue-400" />
-              <span className="hidden sm:inline">Nhận đơn hàng</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="p-1.5 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl transition cursor-pointer flex items-center gap-1 text-xs font-medium"
-              title="Quay lại Bảng điều khiển"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Về Dashboard</span>
-            </button>
-          )}
+  const selectMenu = (tab: DashboardTab) => {
+    if (tab === 'OVERVIEW') navigate('/dashboard');
+    else if (tab === 'STATISTIC') navigate('/statistic');
+    else if (tab === 'POS') navigate('/pos');
+    else if (tab === 'INVENTORY') navigate('/inventory');
+    else if (tab === 'STORE_ORDERS') navigate('/store/orders');
+    else if (tab === 'STAFF') navigate('/staff');
+    else if (tab === 'SETTINGS') navigate('/settings');
+  };
 
-          <div className="h-5 w-px bg-slate-700" />
-
-          <div className="flex items-center space-x-2">
-            <div className="p-1.5 bg-blue-600 rounded-lg shadow-sm">
-              <Store className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <h1 className="font-bold text-xs sm:text-sm tracking-tight text-white leading-none">
-                {currentUser?.storeName || 'Cửa hàng'}
-              </h1>
-              <span className="text-[10px] text-blue-300 font-medium">
-                Màn hình Bán lẻ Thu Ngân (POS) - Đơn #{currentOrderCode}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Info & Utility Badges */}
-        <div className="flex items-center space-x-3 text-xs">
-          {/* Thu ngân viên */}
-          <div className="hidden md:flex items-center space-x-1.5 px-2.5 py-1 bg-slate-800/80 rounded-lg border border-slate-700/80 text-slate-300">
-            <UserCheck className="w-3.5 h-3.5 text-blue-400" />
-            <span className="text-[11px] font-medium">{currentUser?.fullName || 'Thu ngân'}</span>
-          </div>
-
-          {/* Đồng hồ */}
-          <div className="flex items-center space-x-1.5 px-2.5 py-1 bg-slate-800/80 rounded-lg border border-slate-700/80 text-slate-300 font-mono text-[11px]">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-            <span>{currentTime}</span>
-          </div>
-
-          {/* Fullscreen Button */}
+  const workspace = (
+    <div className="flex flex-1 flex-col gap-3 select-none text-slate-800">
+      <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs">
+        <span className="font-semibold text-slate-700">
+          Đơn hiện tại: <span className="font-mono text-slate-900">#{currentOrderCode}</span>
+        </span>
+        <div className="flex items-center gap-3 text-slate-500">
+          <span className="font-mono">{currentTime}</span>
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer"
-            title="Bật/Tắt toàn màn hình"
+            className="rounded-lg border border-slate-200 px-2.5 py-1 font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
           >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            {isFullscreen ? 'Thu gọn' : 'Toàn màn hình'}
           </button>
-
-          {isStaff && (
-            <>
-              <button
-                type="button"
-                onClick={() => navigate('/settings')}
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer"
-                title="Cài đặt & Thông tin cá nhân"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-500/15 rounded-lg transition cursor-pointer text-[11px] font-semibold"
-                title="Đăng xuất"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Đăng xuất</span>
-              </button>
-            </>
-          )}
         </div>
-      </header>
+      </div>
 
-      {/* Main 2-Column POS Workspace */}
-      <main className="flex-1 p-3 md:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden">
-        {/* CỘT TRÁI (~60-65%): Bảng giỏ hàng CartTable */}
-        <div className="lg:col-span-7 xl:col-span-8 flex flex-col h-full min-h-[450px]">
+      <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="flex min-h-[450px] flex-col lg:col-span-7 xl:col-span-8">
           <CartTable
             items={cartItems}
             onUpdateQuantity={handleUpdateQuantity}
@@ -406,16 +331,13 @@ export const PosPage: React.FC = () => {
           />
         </div>
 
-        {/* CỘT PHẢI (~35-40%): Khung quét barcode + Bảng tổng thanh toán */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col space-y-4 h-full overflow-y-auto">
-          {/* Khung quét mã vạch BarcodeScannerInput */}
+        <div className="flex flex-col space-y-4 lg:col-span-5 xl:col-span-4">
           <BarcodeScannerInput
             ref={scannerRef}
             onAddProduct={handleAddProduct}
             suspendCamera={isCheckoutOpen || isReceiptPreviewOpen}
           />
 
-          {/* Bảng tổng kết thanh toán CartSummary */}
           <CartSummary
             summary={summary}
             onUpdateDiscount={(disc, type) => {
@@ -427,9 +349,8 @@ export const PosPage: React.FC = () => {
             allowTransfer={true}
           />
         </div>
-      </main>
+      </div>
 
-      {/* MODAL 1: Xác Nhận Thanh Toán & Chọn Phương Thức (CheckoutModal) */}
       <CheckoutModal
         isOpen={isCheckoutOpen}
         onClose={() => {
@@ -446,13 +367,80 @@ export const PosPage: React.FC = () => {
         errorMessage={checkoutError}
       />
 
-      {/* MODAL 2: Hóa Đơn Điện Tử Chuẩn In Nhiệt K80 (ReceiptPreviewModal) */}
       <ReceiptPreviewModal
         order={completedOrder}
         isOpen={isReceiptPreviewOpen}
         onClose={() => setIsReceiptPreviewOpen(false)}
         onNewOrder={handleNewOrder}
       />
+    </div>
+  );
+
+  if (!isStaff && !isFullscreen && currentUser) {
+    return (
+      <DashboardShell
+        user={currentUser}
+        activeMenu="POS"
+        onSelectMenu={selectMenu}
+        onLogout={handleLogout}
+      >
+        {workspace}
+      </DashboardShell>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex flex-col select-none text-slate-800">
+      <header className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between shrink-0 border-b border-slate-800">
+        <div className="flex items-center gap-3 text-xs">
+          {isStaff ? (
+            <button
+              type="button"
+              onClick={() => navigate('/store/orders')}
+              className="rounded-lg px-2.5 py-1.5 font-medium text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+            >
+              Nhận đơn hàng
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="rounded-lg px-2.5 py-1.5 font-medium text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+            >
+              Về Dashboard
+            </button>
+          )}
+          <span className="text-slate-600">|</span>
+          <span className="font-semibold text-white">
+            {currentUser?.storeName || 'Cửa hàng'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          {isStaff && (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/settings')}
+                className="rounded-lg px-2.5 py-1.5 font-medium text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+              >
+                Cài đặt
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-lg px-2.5 py-1.5 font-semibold text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+              >
+                Đăng xuất
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      <main className="flex-1 p-3 md:p-4 flex flex-col">
+        {workspace}
+      </main>
     </div>
   );
 };

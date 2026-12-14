@@ -57,6 +57,7 @@ export function StoreOrdersPage() {
         <PurchaseOrderList
           trackingMode
           initialStatus={isStaff ? 'SHIPPING' : 'PENDING'}
+          allowedStatuses={isStaff ? ['SHIPPING'] : undefined}
           onOrderReceivedSuccess={setNotice}
         />
       </div>

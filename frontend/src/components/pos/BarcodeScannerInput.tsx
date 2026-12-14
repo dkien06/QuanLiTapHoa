@@ -234,13 +234,10 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
                 Quét Mã Vạch / Tìm Kiếm Mặt Hàng
               </h3>
               <p className="text-xs text-slate-500">
-                Quét mã hoặc gõ tên rồi nhấn <kbd className="keycap">Enter</kbd>
+                Quét mã hoặc gõ tên rồi nhấn Enter
               </p>
             </div>
           </div>
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-blue-800 bg-blue-50 px-2 py-1 rounded-lg border border-blue-200">
-            Phím tắt <kbd className="keycap text-slate-900 font-bold">F2</kbd>
-          </span>
         </div>
 
         {/* Input Barcode Scanner */}

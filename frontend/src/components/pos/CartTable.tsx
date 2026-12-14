@@ -77,16 +77,15 @@ export const CartTable: React.FC<CartTableProps> = ({
             </div>
             <p className="text-sm font-bold text-slate-800">Giỏ hàng đang trống</p>
             <p className="text-xs text-slate-500 mt-1 max-w-sm">
-              Hãy dùng máy quét mã vạch hoặc nhấn phím <kbd className="keycap">F2</kbd> để quét thêm mặt hàng.
+              Quét mã vạch hoặc tìm sản phẩm bên phải để thêm vào giỏ.
             </p>
             {onFocusScanner && (
               <button
                 type="button"
                 onClick={onFocusScanner}
-                className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition cursor-pointer flex items-center gap-2"
+                className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition cursor-pointer"
               >
-                <span>Quét mã ngay</span>
-                <kbd className="keycap text-slate-800">F2</kbd>
+                Quét mã ngay
               </button>
             )}
           </div>

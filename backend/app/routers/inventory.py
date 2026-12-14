@@ -12,6 +12,7 @@ from app.core.dependencies import (
     require_grocery_owner,
     require_grocery_user,
     require_owner,
+    require_store_owner,
 )
 from app.models.user import User
 from app.models.enums import StoreType
@@ -202,7 +203,7 @@ async def create_manual_import(
 async def update_inventory_item(
     product_id: uuid.UUID,
     payload: InventoryUpdateRequest,
-    current_user: User = Depends(require_grocery_owner),
+    current_user: User = Depends(require_store_owner),
     db: AsyncSession = Depends(get_db),
 ) -> InventoryListItem:
     """Update a store-specific selling price and low-stock threshold."""
@@ -359,7 +360,7 @@ async def get_inventory(
     low_stock_only: bool = Query(default=False),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
-    current_user: User = Depends(require_grocery_owner),
+    current_user: User = Depends(require_store_owner),
     db: AsyncSession = Depends(get_db),
 ) -> InventoryListResponse:
     """Return this store's inventory page, filters, categories and stock stats."""

@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   Boxes,
   CheckCircle2,
   FolderCog,
   RotateCcw,
-  Store,
   Truck,
 } from 'lucide-react';
 import type { InventoryProduct, InventoryStats, StoreCategory, UpdateProductPayload } from '../../types/inventory';
@@ -169,11 +167,18 @@ export const InventoryPage: React.FC<InventoryPageProps> = ({ embeddedInDashboar
     showToast('Đã khôi phục dữ liệu kho mẫu.');
   };
 
-  const selectSupplierMenu = (tab: DashboardTab) => {
-    if (tab === 'SUPPLIER_ORDERS') navigate('/supplier/orders');
+  const selectMenu = (tab: DashboardTab) => {
+    if (tab === 'OVERVIEW') navigate('/dashboard');
+    else if (tab === 'STATISTIC') navigate('/statistic');
+    else if (tab === 'POS') navigate('/pos');
+    else if (tab === 'INVENTORY') navigate('/inventory');
+    else if (tab === 'STORE_ORDERS') navigate('/store/orders');
+    else if (tab === 'SUPPLIER_ORDERS') navigate('/supplier/orders');
     else if (tab === 'NEW_PRODUCT') navigate('/supplier/products/new');
     else if (tab === 'SUPPLIER_PRODUCTION') navigate('/supplier/production');
-    else if (tab === 'OVERVIEW') navigate('/dashboard');
+    else if (tab === 'CATALOG') navigate('/supplier/inventory');
+    else if (tab === 'STAFF') navigate('/staff');
+    else if (tab === 'SETTINGS') navigate('/settings');
   };
 
   const resetFilters = () => {
@@ -289,28 +294,30 @@ export const InventoryPage: React.FC<InventoryPageProps> = ({ embeddedInDashboar
     </div>
   );
 
-  if (isSupplier && user) {
-    return <DashboardShell
-      user={user}
-      activeMenu="CATALOG"
-      onSelectMenu={selectSupplierMenu}
-      onLogout={() => { authService.logout(); navigate('/login'); }}
-    >{content}</DashboardShell>;
+  if (!embeddedInDashboard && user) {
+    return (
+      <DashboardShell
+        user={user}
+        activeMenu={isSupplier ? 'CATALOG' : 'INVENTORY'}
+        onSelectMenu={selectMenu}
+        onLogout={() => { authService.logout(); navigate('/login'); }}
+      >
+        {!isSupplier && MOCK_MODE && (
+          <div className="mb-3 flex justify-end">
+            <button
+              type="button"
+              onClick={resetSampleData}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Khôi phục dữ liệu mẫu
+            </button>
+          </div>
+        )}
+        {content}
+      </DashboardShell>
+    );
   }
 
-  return <div className={embeddedInDashboard ? 'space-y-4' : 'min-h-screen bg-slate-100 flex flex-col text-slate-800'}>
-    {!embeddedInDashboard && <header className="flex shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900 px-4 py-3 text-white shadow-md">
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={() => navigate('/dashboard')} className="flex items-center gap-1.5 rounded-lg p-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"><ArrowLeft className="h-4 w-4" /><span>Về Dashboard</span></button>
-        <div className="h-5 w-px bg-slate-700" />
-        <div className="flex items-center gap-2"><div className="rounded-lg bg-blue-600 p-1.5"><Store className="h-4 w-4" /></div><div><h1 className="text-sm font-bold leading-none">{user?.storeName || 'Cửa hàng'}</h1><span className="text-xs font-medium text-blue-300">Quản lý tồn kho & cảnh báo</span></div></div>
-      </div>
-      {MOCK_MODE && (
-        <div className="flex items-center gap-2.5">
-          <button type="button" onClick={resetSampleData} title="Khôi phục dữ liệu mẫu" className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-slate-200"><RotateCcw className="h-4 w-4" /></button>
-        </div>
-      )}
-    </header>}
-    {content}
-  </div>;
+  return <div className="space-y-4">{content}</div>;
 };
