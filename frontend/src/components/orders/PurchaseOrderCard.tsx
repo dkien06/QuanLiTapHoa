@@ -30,8 +30,7 @@ export function PurchaseOrderCard({
     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-xs font-bold text-blue-700">{order.orderCode}</p>
-          <p className="mt-1 truncate text-sm font-bold text-slate-900">{counterpartyName}</p>
+          <p className="truncate text-sm font-bold text-slate-900">{counterpartyName}</p>
           <p className="mt-1 text-xs text-slate-500">
             {counterpartyDetail ? `${counterpartyDetail} · ` : ''}
             {new Date(order.createdAt).toLocaleString('vi-VN')}

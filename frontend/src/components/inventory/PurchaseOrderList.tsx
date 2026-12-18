@@ -376,7 +376,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
                 className="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>+ Tạo Đơn Nhập Hàng</span>
+                <span>Tạo Đơn Nhập Hàng</span>
               </button>
             )}
           </div>

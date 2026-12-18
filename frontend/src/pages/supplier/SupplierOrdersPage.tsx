@@ -24,6 +24,8 @@ export function SupplierOrdersPage() {
   const [selectedStatus, setSelectedStatus] = useState<PurchaseOrderStatus>(
     isStaff ? 'CONFIRMED' : 'PENDING',
   );
+  const [page, setPage] = useState(1);
+  const pageSize = 8;
   const [reject, setReject] = useState<PurchaseOrderRecord>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -92,6 +94,11 @@ export function SupplierOrdersPage() {
   };
 
   const visibleOrders = orders.filter((order) => order.status === selectedStatus);
+  const totalOrders = visibleOrders.length;
+  const totalPages = Math.max(1, Math.ceil(totalOrders / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * pageSize;
+  const paginatedOrders = visibleOrders.slice(startIndex, startIndex + pageSize);
   const selectedLabel = ORDER_TRACKING_STATUSES.find((item) => item.status === selectedStatus)?.label;
 
   const selectMenu = (tab: DashboardTab) => {
@@ -143,7 +150,10 @@ export function SupplierOrdersPage() {
         <OrderStatusSwitch
           orders={orders}
           selectedStatus={selectedStatus}
-          onSelect={setSelectedStatus}
+          onSelect={(status) => {
+            setSelectedStatus(status);
+            setPage(1);
+          }}
           allowedStatuses={allowedStatuses}
         />
 
@@ -156,9 +166,9 @@ export function SupplierOrdersPage() {
             </span>
           </div>
 
-          {visibleOrders.length ? (
+          {paginatedOrders.length ? (
             <div className="grid gap-3 lg:grid-cols-2">
-              {visibleOrders.map((order) => (
+              {paginatedOrders.map((order) => (
                 <PurchaseOrderCard
                   key={order.id}
                   order={order}
@@ -211,6 +221,34 @@ export function SupplierOrdersPage() {
             <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
               Không có đơn ở trạng thái này.
             </p>
+          )}
+          {totalOrders > 0 && (
+            <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600 sm:flex-row">
+              <span>
+                Hiển thị <strong className="font-mono text-slate-900">{startIndex + 1} - {Math.min(startIndex + pageSize, totalOrders)}</strong> trong tổng số <strong className="font-mono text-slate-900">{totalOrders}</strong> đơn hàng
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Trước
+                </button>
+                <span className="px-2 font-mono font-semibold text-slate-800">
+                  Trang {currentPage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Sau
+                </button>
+              </div>
+            </div>
           )}
         </section>
 

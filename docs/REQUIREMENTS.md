@@ -1,7 +1,7 @@
 # ĐẶC TẢ YÊU CẦU HỆ THỐNG (SYSTEM REQUIREMENTS)
 
 ## TỔNG QUAN HỆ THỐNG
-* **Công nghệ dự kiến:** FastAPI (Backend), React/TypeScript (Frontend), SQL Server (Database).
+* **Công nghệ dự kiến:** FastAPI (Backend), React/TypeScript (Frontend), PostgreSQL (Database).
 * **Tác nhân (Actors):**
   * **Chủ tiệm tạp hoá:** Quản lý kho tại quầy, bán lẻ hàng hóa, tạo và theo dõi đơn nhập hàng, ghi nhận doanh thu và lưu trữ hóa đơn điện tử.
   * **Nhà cung cấp (Xưởng):** Quản lý tồn kho xưởng, tiếp nhận đơn đặt hàng từ tiệm tạp hóa, xác nhận và cập nhật trạng thái vận chuyển.

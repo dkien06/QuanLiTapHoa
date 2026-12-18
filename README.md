@@ -176,7 +176,7 @@ $env:PYTHONPATH="backend"; uvicorn app.main:app --reload --port 8000
 ```
 
 **`ValidationError: POSTGRES_PASSWORD field required`**
-→ Chưa tạo file `backend/.env`. Xem lại **Bước 3**.
+→ Chưa tạo file `backend/.env`. Xem lại **Bước 4**.
 
 **`could not connect to server`**
 → PostgreSQL chưa chạy hoặc sai password. Kiểm tra lại dịch vụ PostgreSQL và thông tin trong `backend/.env`.

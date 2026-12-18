@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, PackageOpen } from 'lucide-react';
+import { PackageOpen } from 'lucide-react';
 import type { TopSellingProduct } from '../../types/analytics';
 
 interface TopSellingProductsProps {
@@ -24,14 +24,9 @@ export const TopSellingProducts: React.FC<TopSellingProductsProps> = ({
     <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <div className="flex items-center space-x-2">
-            <div className="p-1.5 bg-rose-50 text-rose-600 rounded-lg">
-              <Flame className="w-4 h-4" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-900">Sản Phẩm Mua Nhiều Nhất</h4>
-              <p className="text-xs text-slate-400">Xếp hạng theo số lượng bán ra trong kỳ</p>
-            </div>
+          <div>
+            <h4 className="text-sm font-bold text-slate-900">Sản Phẩm Mua Nhiều Nhất</h4>
+            <p className="text-xs text-slate-400">Xếp hạng theo số lượng bán ra trong kỳ</p>
           </div>
           {onViewAll && <button type="button" onClick={onViewAll} className="text-xs font-semibold text-blue-600 hover:text-blue-700">Xem tất cả</button>}
         </div>

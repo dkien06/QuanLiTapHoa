@@ -8,7 +8,7 @@ import type { CameraScanOutcome } from './CameraBarcodeModal';
 const CameraBarcodeModal = lazy(() =>
   import('./CameraBarcodeModal').then((m) => ({ default: m.CameraBarcodeModal })),
 );
-import { Barcode, Search, AlertCircle, Sparkles, CheckCircle2, Camera } from 'lucide-react';
+import { Barcode, Search, AlertCircle, CheckCircle2, Camera } from 'lucide-react';
 
 export interface BarcodeScannerInputRef {
   focusInput: () => void;
@@ -354,9 +354,8 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
 
         {/* Sản phẩm mẫu nhanh cho thu ngân / test máy quét */}
         {sampleProducts.length > 0 && <div className="pt-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Chọn nhanh mặt hàng mẫu:</span>
+          <div className="text-xs font-semibold text-slate-600 mb-2">
+            Chọn nhanh mặt hàng mẫu:
           </div>
           <div className="flex flex-wrap gap-1.5">
             {sampleProducts.map((p) => (

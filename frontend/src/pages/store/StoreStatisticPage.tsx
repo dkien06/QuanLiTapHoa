@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, Download, FileText, Package, ReceiptText, RefreshCw, TrendingUp } from 'lucide-react';
 import type { User } from '../../types/auth';
 import type { CategoryDistributionData, FinancialSummary, LowStockItem, OperationsSummary, RevenueSeries, TopSellingProduct } from '../../types/analytics';
 import type { SaleOrderDraft } from '../../types/pos';
@@ -51,12 +50,12 @@ function dateBounds(range: ReportRange, startDay: string, endDay: string) {
   return getPresetDates(range);
 }
 
-function exportCsv(rows: string[][]) {
+function exportCsv(rows: string[][], filename: string) {
   const csv = `\uFEFF${rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n')}`;
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `bao-cao-cua-hang-${isoDay(new Date())}.csv`;
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -78,6 +77,7 @@ export function StoreStatisticPage({ user, onLogout }: { user: User; onLogout: (
   const [selectedSale, setSelectedSale] = useState<SalesHistoryItem | null>(null);
   const [receipt, setReceipt] = useState<SaleOrderDraft | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exportingSales, setExportingSales] = useState(false);
   const [error, setError] = useState('');
 
   const bounds = useMemo(() => dateBounds(range, startDay, endDay), [range, startDay, endDay]);
@@ -139,22 +139,44 @@ export function StoreStatisticPage({ user, onLogout }: { user: User; onLogout: (
   const purchaseTotalPages = Math.max(1, Math.ceil(purchaseHistory.length / purchasePageSize));
   const visiblePurchaseHistory = purchaseHistory.slice((historyPage - 1) * purchasePageSize, historyPage * purchasePageSize);
 
-  const handleExport = () => {
-    const rows = [
-      ['Báo cáo cửa hàng', 'Giá trị'],
-      ['Doanh thu sau giảm giá', revenue.toString()],
-      ['Tổng tiền nhập hàng đã nhận trong kỳ', purchaseCost.toString()],
-      ['Chênh lệch bán hàng - nhập hàng', periodDifference.toString()],
-      ['Số đơn bán', orderCount.toString()],
-      ['Giá trị trung bình mỗi đơn', averageOrder.toFixed(0)],
-      [],
-      ['Doanh thu theo thời gian', 'Doanh thu', 'Số đơn'],
-      ...chart.map((item) => [item.label, item.revenue.toString(), item.orders.toString()]),
-      [],
-      ['Sản phẩm bán chạy', 'Số lượng', 'Doanh thu'],
-      ...products.map((item) => [item.name, String(item.sold_count), String(item.revenue)]),
+  const handleExportSalesCsv = async () => {
+    setExportingSales(true);
+    try {
+      const allSales = await statisticService.getAllSalesHistory(bounds.start, bounds.end);
+      const rows: string[][] = [
+        ['Mã hóa đơn', 'Thời gian', 'Thu ngân', 'Phương thức thanh toán', 'Giảm giá (VNĐ)', 'Tổng tiền (VNĐ)', 'Chi tiết mặt hàng'],
+        ...allSales.map((sale) => [
+          sale.id,
+          new Date(sale.created_at).toLocaleString('vi-VN'),
+          sale.cashier_name || '—',
+          sale.payment_method === 'TRANSFER' ? 'Chuyển khoản' : 'Tiền mặt',
+          String(sale.discount_amount),
+          String(sale.total_amount),
+          sale.items.map((item) => `${item.product_name} x${item.quantity}`).join('; '),
+        ]),
+      ];
+      exportCsv(rows, `lich-su-ban-hang-pos-${isoDay(new Date())}.csv`);
+    } catch (reason) {
+      const e = reason as { response?: { data?: { detail?: string } }; message?: string };
+      setError(e.response?.data?.detail || e.message || 'Không thể xuất CSV lịch sử bán hàng.');
+    } finally {
+      setExportingSales(false);
+    }
+  };
+
+  const handleExportPurchasesCsv = () => {
+    const rows: string[][] = [
+      ['Mã phiếu', 'Loại nhập', 'Thời gian nhập', 'Nhà cung cấp', 'Sản phẩm', 'Tổng tiền (VNĐ)'],
+      ...purchaseHistory.map((item) => [
+        item.order_code,
+        item.purchase_type === 'MANUAL' ? 'Nhập thủ công' : 'Đơn xưởng B2B',
+        new Date(item.created_at).toLocaleString('vi-VN'),
+        item.supplier_name,
+        item.item_summary,
+        String(item.total_amount),
+      ]),
     ];
-    exportCsv(rows);
+    exportCsv(rows, `lich-su-nhap-hang-${isoDay(new Date())}.csv`);
   };
 
   const openReceipt = (sale: SalesHistoryItem) => {
@@ -201,8 +223,7 @@ export function StoreStatisticPage({ user, onLogout }: { user: User; onLogout: (
           <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1">
             {rangeOptions.map((option) => <button key={option.value} type="button" onClick={() => { setRange(option.value); setHistoryPage(1); }} className={`rounded-lg px-3 py-2 text-sm transition ${range === option.value ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>{option.label}</button>)}
           </div>
-          <button type="button" onClick={() => { setRange('CUSTOM'); setHistoryPage(1); }} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${range === 'CUSTOM' ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}><CalendarDays className="h-4 w-4" /> Khoảng ngày</button>
-          <button type="button" onClick={handleExport} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"><Download className="h-4 w-4" /> Xuất CSV</button>
+          <button type="button" onClick={() => { setRange('CUSTOM'); setHistoryPage(1); }} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${range === 'CUSTOM' ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>Khoảng ngày</button>
         </div>
       </section>
 
@@ -211,15 +232,15 @@ export function StoreStatisticPage({ user, onLogout }: { user: User; onLogout: (
         <label className="grid gap-1 text-sm text-slate-600">Đến ngày<input type="date" value={endDay} onChange={(event) => { setEndDay(event.target.value); setHistoryPage(1); }} className="rounded-lg border border-slate-200 px-3 py-2 text-slate-800 outline-none focus:border-blue-400" /></label>
       </section>}
 
-      {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><span>{error}</span><button type="button" onClick={() => void loadReport()} className="inline-flex shrink-0 items-center gap-2 font-medium"><RefreshCw className="h-4 w-4" /> Thử lại</button></div>}
+      {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><span>{error}</span><button type="button" onClick={() => void loadReport()} className="inline-flex shrink-0 items-center gap-2 font-medium">Thử lại</button></div>}
 
       <section className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-4 sm:px-5">
         <SectionHeading title="Tổng quan" subtitle="Các chỉ số chính trong kỳ đã chọn" />
         <div className="grid gap-0 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Doanh thu sau giảm giá" value={currency(revenue)} note={revenueNote} icon={<TrendingUp className="h-4 w-4" />} loading={loading} />
-        <KpiCard label="Chênh lệch bán - nhập" value={currency(periodDifference)} note="Doanh thu bán trừ tiền nhập đã nhận trong kỳ" icon={periodDifference >= 0 ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />} loading={loading} tone={periodDifference >= 0 ? 'green' : 'amber'} />
-        <KpiCard label="Đơn bán & trung bình/đơn" value={`${number(orderCount)} đơn`} note={`TB ${currency(averageOrder)} / đơn · Giảm ${currency(moneyValue(financial?.total_discount))}`} icon={<ReceiptText className="h-4 w-4" />} loading={loading} />
-        <KpiCard label="Tiền nhập hàng đã nhận" value={currency(purchaseCost)} note={`Tồn kho hiện tại ${number(operations?.total_stock_quantity ?? 0)} sản phẩm`} icon={<Package className="h-4 w-4" />} loading={loading} />
+        <KpiCard label="Doanh thu sau giảm giá" value={currency(revenue)} note={revenueNote} loading={loading} />
+        <KpiCard label="Chênh lệch bán - nhập" value={currency(periodDifference)} note="Doanh thu bán trừ tiền nhập đã nhận trong kỳ" loading={loading} />
+        <KpiCard label="Đơn bán & trung bình/đơn" value={`${number(orderCount)} đơn`} note={`TB ${currency(averageOrder)} / đơn · Giảm ${currency(moneyValue(financial?.total_discount))}`} loading={loading} />
+        <KpiCard label="Tiền nhập hàng đã nhận" value={currency(purchaseCost)} note={`Tồn kho hiện tại ${number(operations?.total_stock_quantity ?? 0)} sản phẩm`} loading={loading} />
         </div>
       </section>
 
@@ -241,7 +262,7 @@ export function StoreStatisticPage({ user, onLogout }: { user: User; onLogout: (
       </section>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5"><div><SectionHeading title="Lịch sử giao dịch" subtitle={historyTab === 'SALES' ? `${number(history?.total ?? 0)} hóa đơn bán trong kỳ` : `${number(purchaseHistory.length)} lần nhập hàng trong kỳ`} /><div className="mt-3 inline-flex rounded-lg border border-slate-200 bg-white p-1"><button type="button" onClick={() => { setHistoryTab('SALES'); setHistoryPage(1); }} className={`rounded-md px-3 py-1.5 text-sm ${historyTab === 'SALES' ? 'bg-blue-50 font-medium text-blue-700' : 'text-slate-500 hover:text-slate-800'}`}>Bán hàng</button><button type="button" onClick={() => { setHistoryTab('PURCHASES'); setHistoryPage(1); }} className={`rounded-md px-3 py-1.5 text-sm ${historyTab === 'PURCHASES' ? 'bg-emerald-50 font-medium text-emerald-700' : 'text-slate-500 hover:text-slate-800'}`}>Nhập hàng</button></div></div><div className="flex items-center gap-2 text-sm text-slate-500"><FileText className="h-4 w-4" />{historyTab === 'SALES' ? 'Chọn hóa đơn để xem và in lại' : 'Gồm đơn xưởng đã nhận và nhập thủ công'}</div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5"><div><SectionHeading title="Lịch sử giao dịch" subtitle={historyTab === 'SALES' ? `${number(history?.total ?? 0)} hóa đơn bán trong kỳ` : `${number(purchaseHistory.length)} lần nhập hàng trong kỳ`} /><div className="mt-3 inline-flex rounded-lg border border-slate-200 bg-white p-1"><button type="button" onClick={() => { setHistoryTab('SALES'); setHistoryPage(1); }} className={`rounded-md px-3 py-1.5 text-sm ${historyTab === 'SALES' ? 'bg-blue-50 font-medium text-blue-700' : 'text-slate-500 hover:text-slate-800'}`}>Bán hàng</button><button type="button" onClick={() => { setHistoryTab('PURCHASES'); setHistoryPage(1); }} className={`rounded-md px-3 py-1.5 text-sm ${historyTab === 'PURCHASES' ? 'bg-emerald-50 font-medium text-emerald-700' : 'text-slate-500 hover:text-slate-800'}`}>Nhập hàng</button></div></div><div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => void handleExportSalesCsv()} disabled={loading || exportingSales || (history?.total ?? 0) === 0} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50">{exportingSales ? 'Đang xuất...' : 'Xuất CSV bán hàng POS'}</button><button type="button" onClick={handleExportPurchasesCsv} disabled={loading || purchaseHistory.length === 0} className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">Xuất CSV nhập hàng</button></div></div>
         {historyTab === 'SALES' ? <><div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-5 py-3">Mã hóa đơn</th><th className="px-5 py-3">Thời gian</th><th className="px-5 py-3">Thu ngân</th><th className="px-5 py-3 text-right">Giảm giá</th><th className="px-5 py-3 text-right">Tổng tiền</th><th className="px-5 py-3" /></tr></thead><tbody className="divide-y divide-slate-100">{history?.items.map((sale) => <tr key={sale.id} className="hover:bg-slate-50/70"><td className="px-5 py-3 font-medium text-slate-800">{sale.id.slice(0, 12)}</td><td className="px-5 py-3 text-slate-600">{new Date(sale.created_at).toLocaleString('vi-VN')}</td><td className="px-5 py-3 text-slate-600">{sale.cashier_name || '—'}</td><td className="px-5 py-3 text-right text-slate-600">{currency(sale.discount_amount)}</td><td className="px-5 py-3 text-right font-semibold text-slate-800">{currency(sale.total_amount)}</td><td className="px-5 py-3 text-right"><button type="button" onClick={async () => { try { setSelectedSale(await statisticService.getSalesOrderDetail(sale.id)); } catch { setSelectedSale(sale); } }} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white">Chi tiết</button></td></tr>)}</tbody></table>{history?.items.length === 0 && <EmptyMessage text="Chưa có hóa đơn trong khoảng thời gian này." />}</div><HistoryPagination page={history?.page ?? 1} totalPages={history?.total_pages ?? 1} disabled={loading} onChange={setHistoryPage} /></> : <><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs font-medium text-slate-500"><tr><th className="px-5 py-3">Mã phiếu</th><th className="px-5 py-3">Thời gian nhập</th><th className="px-5 py-3">Nhà cung cấp</th><th className="px-5 py-3">Sản phẩm</th><th className="px-5 py-3 text-right">Tổng tiền</th></tr></thead><tbody className="divide-y divide-slate-100">{visiblePurchaseHistory.map((item) => <tr key={`${item.purchase_type}-${item.id}`} className="hover:bg-slate-50/70"><td className="px-5 py-3 font-medium text-slate-800">{item.order_code}<span className={`ml-2 rounded-md px-2 py-1 text-[11px] ${item.purchase_type === 'MANUAL' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.purchase_type === 'MANUAL' ? 'Thủ công' : 'Đơn xưởng'}</span></td><td className="px-5 py-3 text-slate-600">{new Date(item.created_at).toLocaleString('vi-VN')}</td><td className="px-5 py-3 text-slate-600">{item.supplier_name}</td><td className="max-w-sm truncate px-5 py-3 text-slate-600" title={item.item_summary}>{item.item_summary}</td><td className="px-5 py-3 text-right font-semibold text-slate-800">{currency(item.total_amount)}</td></tr>)}</tbody></table>{purchaseHistory.length === 0 && <EmptyMessage text="Chưa có lần nhập hàng nào trong khoảng thời gian này." />}</div><HistoryPagination page={historyPage} totalPages={purchaseTotalPages} disabled={loading} onChange={setHistoryPage} /></>}
       </section>
     </div>
@@ -253,9 +274,8 @@ export function StoreStatisticPage({ user, onLogout }: { user: User; onLogout: (
 
 function SectionHeading({ title, subtitle }: { title: string; subtitle: string }) { return <div><h2 className="text-base font-semibold text-slate-800">{title}</h2><p className="mt-1 text-sm text-slate-500">{subtitle}</p></div>; }
 
-function KpiCard({ label, value, note, icon, loading, tone = 'blue' }: { label: string; value: string; note: string; icon: ReactNode; loading: boolean; tone?: 'blue' | 'green' | 'amber' }) {
-  const iconTone = tone === 'green' ? 'bg-emerald-50 text-emerald-600' : tone === 'amber' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600';
-  return <div className="border-b border-slate-100 py-4 sm:px-4 xl:border-b-0 xl:border-l first:xl:border-l-0"><div className="flex items-center justify-between gap-3"><span className="text-sm text-slate-500">{label}</span><span className={`flex h-8 w-8 items-center justify-center rounded-lg ${iconTone}`}>{icon}</span></div>{loading ? <div className="mt-3 h-7 w-36 animate-pulse rounded bg-slate-100" /> : <p className="mt-3 truncate text-xl font-semibold text-slate-800" title={value}>{value}</p>}<p className="mt-1.5 truncate text-xs text-slate-500" title={note}>{note}</p></div>;
+function KpiCard({ label, value, note, loading }: { label: string; value: string; note: string; loading: boolean }) {
+  return <div className="border-b border-slate-100 py-4 sm:px-4 xl:border-b-0 xl:border-l first:xl:border-l-0"><div className="flex items-center justify-between gap-3"><span className="text-sm text-slate-500">{label}</span></div>{loading ? <div className="mt-3 h-7 w-36 animate-pulse rounded bg-slate-100" /> : <p className="mt-3 truncate text-xl font-semibold text-slate-800" title={value}>{value}</p>}<p className="mt-1.5 truncate text-xs text-slate-500" title={note}>{note}</p></div>;
 }
 
 interface SeriesPoint { label: string; revenue: number; orders: number }
@@ -283,7 +303,7 @@ function CategoryChart({ data, loading }: { data: CategoryDistributionData | nul
 }
 
 function LowStockCard({ items, loading, onOpenInventory }: { items: LowStockItem[]; loading: boolean; onOpenInventory: () => void }) {
-  return <div><div className="flex items-start justify-between"><div><h2 className="text-base font-semibold text-slate-800">Hàng sắp hết</h2><p className="mt-1 text-sm text-slate-500">Cần kiểm tra và lên kế hoạch nhập</p></div><span className="rounded-lg bg-amber-50 p-2 text-amber-600"><AlertTriangle className="h-4 w-4" /></span></div>{loading ? <div className="mt-4 h-40 animate-pulse rounded-lg bg-slate-50" /> : items.length ? <div className="mt-3 divide-y divide-slate-100">{items.slice(0, 6).map((item) => <div key={item.product_id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-slate-700">{item.product_name}</p><p className="text-xs text-slate-500">Mã {item.barcode || '—'}</p></div><span className="shrink-0 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">Còn {item.quantity} / ngưỡng {item.low_stock_threshold}</span></div>)}</div> : <EmptyMessage text="Không có mặt hàng nào chạm ngưỡng tồn kho." />}<button type="button" onClick={onOpenInventory} className="mt-3 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Mở quản lý kho</button></div>;
+  return <div><div><h2 className="text-base font-semibold text-slate-800">Hàng sắp hết</h2><p className="mt-1 text-sm text-slate-500">Cần kiểm tra và lên kế hoạch nhập</p></div>{loading ? <div className="mt-4 h-40 animate-pulse rounded-lg bg-slate-50" /> : items.length ? <div className="mt-3 divide-y divide-slate-100">{items.slice(0, 6).map((item) => <div key={item.product_id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-slate-700">{item.product_name}</p><p className="text-xs text-slate-500">Mã {item.barcode || '—'}</p></div><span className="shrink-0 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">Còn {item.quantity} / ngưỡng {item.low_stock_threshold}</span></div>)}</div> : <EmptyMessage text="Không có mặt hàng nào chạm ngưỡng tồn kho." />}<button type="button" onClick={onOpenInventory} className="mt-3 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Mở quản lý kho</button></div>;
 }
 
 function EmptyMessage({ text }: { text: string }) { return <div className="px-4 py-12 text-center text-sm text-slate-500">{text}</div>; }

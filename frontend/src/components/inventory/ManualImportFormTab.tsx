@@ -10,7 +10,6 @@ import {
   Truck,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
 } from 'lucide-react';
 
 interface ManualImportFormTabProps {
@@ -217,8 +216,7 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
 
         {/* Thông báo nếu tìm thấy barcode trong kho */}
         {matchedProductNotice && (
-          <div className="p-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900 font-medium flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+          <div className="p-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900 font-medium">
             <span>{matchedProductNotice}</span>
           </div>
         )}

@@ -341,7 +341,7 @@ function OrderPanel({ orders, onViewAll, compact = false }: OrderPanelProps) {
         </div>
       ) : (
         <div className="divide-y divide-slate-100">
-            {orders.map((order) => <OrderRow key={order.id} order={order} />)}
+            {orders.slice(0, 5).map((order) => <OrderRow key={order.id} order={order} />)}
         </div>
       )}
     </section>
@@ -355,8 +355,8 @@ function OrderRow({ order }: { order: PurchaseOrderRecord }) {
     <article className="p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-xs font-bold text-blue-700">{order.orderCode}</p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">
+          <p className="text-sm font-bold text-slate-900">{order.retailerName || 'Tiệm tạp hóa'}</p>
+          <p className="mt-1 text-xs font-medium text-slate-700">
             {order.items.length} mặt hàng · {itemCount} sản phẩm
           </p>
           <p className="mt-1 text-xs text-slate-500">{formatDate(order.createdAt)}</p>
