@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Store, ShoppingBag, ShieldCheck } from 'lucide-react';
+import { Store } from 'lucide-react';
 
 interface AuthLayoutProps {
   title?: string;
@@ -29,11 +29,6 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           </div>
           <h1 className="text-xl font-extrabold tracking-tight">{title}</h1>
           <p className="text-xs text-blue-200 mt-1 font-medium">{subtitle}</p>
-
-          <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 backdrop-blur-sm rounded-full text-[11px] text-blue-100 font-medium">
-            <ShoppingBag className="w-3.5 h-3.5 text-blue-300" />
-            <span>Dành cho Chủ Tiệm Tạp Hóa & Nhà Cung Cấp B2B</span>
-          </div>
         </div>
 
         {/* Body Content */}
@@ -64,12 +59,6 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
 
           {/* Form Content */}
           {children}
-
-          {/* Footer Note */}
-          <div className="pt-2 text-center text-xs text-slate-400 flex items-center justify-center space-x-1.5">
-            <ShieldCheck className="w-4 h-4 text-blue-500" />
-            <span>Hệ thống bảo mật xác thực JWT & Phân quyền tiêu chuẩn</span>
-          </div>
         </div>
       </div>
     </div>
