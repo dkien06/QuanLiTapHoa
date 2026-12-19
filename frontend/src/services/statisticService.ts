@@ -80,10 +80,16 @@ const toHistoryItem = (order: SaleOrderDraft): SalesHistoryItem => ({
 export const statisticService = {
   async getSalesHistoryPage(page: number, pageSize: number, startDate?: string, endDate?: string): Promise<SalesHistoryPage> {
     if (MOCK_MODE) {
+      const startMs = startDate ? Date.parse(startDate) : NaN;
+      const endMs = endDate ? Date.parse(endDate) : NaN;
       const filtered = posService.getOrderHistory()
         .map(toHistoryItem)
-        .filter((order) => (!startDate || order.created_at >= startDate) && (!endDate || order.created_at <= endDate))
-        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        .filter((order) => {
+          const ts = Date.parse(order.created_at);
+          if (Number.isNaN(ts)) return true;
+          return (Number.isNaN(startMs) || ts >= startMs) && (Number.isNaN(endMs) || ts <= endMs);
+        })
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
       const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
       return { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, page, page_size: pageSize, total_pages: totalPages };
     }
@@ -130,7 +136,13 @@ export const statisticService = {
   },
 
   async getPurchaseHistory(startDate?: string, endDate?: string): Promise<PurchaseHistoryItem[]> {
-    const inRange = (date: string) => (!startDate || date >= startDate) && (!endDate || date <= endDate);
+    const startMs = startDate ? Date.parse(startDate) : NaN;
+    const endMs = endDate ? Date.parse(endDate) : NaN;
+    const inRange = (date: string) => {
+      const ts = Date.parse(date);
+      if (Number.isNaN(ts)) return false;
+      return (Number.isNaN(startMs) || ts >= startMs) && (Number.isNaN(endMs) || ts <= endMs);
+    };
     const orders = await this.getPurchaseOrders();
     const orderHistory = orders
       .filter((order) => order.status === 'RECEIVED' && inRange(order.receivedAt || order.createdAt))
@@ -143,7 +155,7 @@ export const statisticService = {
         total_amount: order.totalAmount,
         item_summary: order.items.map((item) => `${item.name} × ${item.quantity}`).join(', '),
       }));
-    if (MOCK_MODE) return orderHistory.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    if (MOCK_MODE) return orderHistory.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
     const first = await api.get<ManualImportHistoryApiResponse>('/inventory/manual-imports', {
       params: { page: 1, page_size: 100, start_date: startDate, end_date: endDate },
@@ -162,6 +174,6 @@ export const statisticService = {
       total_amount: Number(item.total_amount),
       item_summary: `${item.product_name} × ${item.quantity}`,
     }));
-    return [...orderHistory, ...manual].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return [...orderHistory, ...manual].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   },
 };

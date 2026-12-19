@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.core.security import get_password_hash
 from app.models.enums import UserRole
@@ -52,8 +53,15 @@ class StaffService:
             is_active=True,
         )
 
-        created = await self.user_repo.create_user(staff_user)
-        await self.user_repo.db.commit()
+        try:
+            created = await self.user_repo.create_user(staff_user)
+            await self.user_repo.db.commit()
+        except IntegrityError as exc:
+            await self.user_repo.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Tên đăng nhập đã được sử dụng.",
+            ) from exc
         return created
 
     async def update_staff(
@@ -75,7 +83,7 @@ class StaffService:
         if "full_name" in data.model_fields_set:
             if data.full_name is None:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="Họ và tên nhân viên không được để trống.",
                 )
             updates["full_name"] = data.full_name
@@ -86,7 +94,7 @@ class StaffService:
         if "is_active" in data.model_fields_set:
             if data.is_active is None:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="Trạng thái hoạt động không hợp lệ.",
                 )
             updates["is_active"] = data.is_active

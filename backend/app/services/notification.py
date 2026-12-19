@@ -266,3 +266,23 @@ class NotificationService:
         ]
         self.notification_repo.add_notifications(notifications)
         return notifications
+
+    async def sync_low_stock_state(
+        self,
+        *,
+        store_id: uuid.UUID,
+        inventory: StoreInventory,
+        product_name: str,
+    ) -> None:
+        if inventory.id is None:
+            return
+        if inventory.quantity <= inventory.low_stock_threshold:
+            await self.notify_low_stock(
+                store_id=store_id,
+                inventory=inventory,
+                product_name=product_name,
+            )
+            return
+        resolve_fn = getattr(self.notification_repo, "resolve_low_stock_by_inventory", None)
+        if callable(resolve_fn):
+            await resolve_fn(inventory.id)

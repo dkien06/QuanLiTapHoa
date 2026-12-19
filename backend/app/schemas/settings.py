@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import StoreType
+from app.schemas.auth import _validate_password_bytes
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -32,6 +33,11 @@ class ProfileUpdateRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=72, description="Mật khẩu hiện tại")
     new_password: str = Field(..., min_length=6, max_length=72, description="Mật khẩu mới")
+
+    @field_validator("current_password", "new_password")
+    @classmethod
+    def check_password_bytes(cls, value: str) -> str:
+        return _validate_password_bytes(value)
 
     @model_validator(mode="after")
     def validate_password_changed(self) -> "ChangePasswordRequest":
@@ -62,6 +68,7 @@ class StoreSettingsUpdateRequest(BaseModel):
     default_low_stock_threshold: Optional[int] = Field(
         default=None,
         ge=0,
+        le=2_147_483_647,
         description="Ngưỡng cảnh báo tồn kho mặc định khi nhập sản phẩm mới",
     )
 

@@ -22,6 +22,8 @@ import { CheckoutModal } from '../../components/pos/CheckoutModal';
 import { ReceiptPreviewModal } from '../../components/pos/ReceiptPreviewModal';
 import { DashboardShell } from '../../components/dashboard/DashboardShell';
 import type { DashboardTab } from '../../components/dashboard/Sidebar';
+import { NotificationDropdown } from '../../components/notifications/NotificationDropdown';
+import { getApiErrorMessage } from '../../services/api';
 
 const generateNewOrderCode = () => {
   return `HD${Math.floor(100000 + Math.random() * 900000)}`;
@@ -73,6 +75,7 @@ export const PosPage: React.FC = () => {
   const [isReceiptPreviewOpen, setIsReceiptPreviewOpen] = useState<boolean>(false);
   const [isProcessingCheckout, setIsProcessingCheckout] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [cartWarning, setCartWarning] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<SaleOrderDraft | null>(null);
 
   // Cập nhật đồng hồ thời gian thực
@@ -115,7 +118,7 @@ export const PosPage: React.FC = () => {
 
   const summary = computeSummary();
 
-  // Thêm sản phẩm vào giỏ (tự động cộng dồn số lượng nếu trùng barcode)
+  // Thêm sản phẩm vào giỏ (tự động cộng dồn số lượng nếu trùng barcode, chặn vượt tồn)
   const handleAddProduct = useCallback((product: Product) => {
     setCartItems((prevItems) => {
       const existingIndex = prevItems.findIndex(
@@ -123,12 +126,19 @@ export const PosPage: React.FC = () => {
       );
 
       if (existingIndex > -1) {
+        const current = prevItems[existingIndex];
+        if (current.quantity >= product.stockQuantity) {
+          setCartWarning(`"${product.name}" chỉ còn ${product.stockQuantity} ${product.unit} trong kho.`);
+          return prevItems;
+        }
+        setCartWarning(null);
         // Trùng mã -> Tăng số lượng
         return prevItems.map((item, idx) => {
           if (idx === existingIndex) {
             const nextQty = item.quantity + 1;
             return {
               ...item,
+              stockQuantity: product.stockQuantity,
               quantity: nextQty,
               subtotal: nextQty * item.price,
             };
@@ -137,6 +147,12 @@ export const PosPage: React.FC = () => {
         });
       }
 
+      if (product.stockQuantity <= 0) {
+        setCartWarning(`"${product.name}" hiện đã hết hàng trong kho.`);
+        return prevItems;
+      }
+
+      setCartWarning(null);
       // Chưa có trong giỏ -> Thêm dòng mới lên đầu
       const newItem: CartItem = {
         productId: product.id,
@@ -156,6 +172,7 @@ export const PosPage: React.FC = () => {
   // Cập nhật số lượng mặt hàng
   const handleUpdateQuantity = useCallback((productId: string, newQuantity: number) => {
     if (newQuantity <= 0) {
+      setCartWarning(null);
       setCartItems((prev) => prev.filter((item) => item.productId !== productId));
       return;
     }
@@ -163,6 +180,11 @@ export const PosPage: React.FC = () => {
     setCartItems((prev) =>
       prev.map((item) => {
         if (item.productId === productId) {
+          if (newQuantity > item.stockQuantity) {
+            setCartWarning(`"${item.name}" chỉ còn ${item.stockQuantity} ${item.unit} trong kho.`);
+            return item;
+          }
+          setCartWarning(null);
           return {
             ...item,
             quantity: newQuantity,
@@ -176,6 +198,7 @@ export const PosPage: React.FC = () => {
 
   // Xóa một món khỏi giỏ
   const handleRemoveItem = useCallback((productId: string) => {
+    setCartWarning(null);
     setCartItems((prev) => prev.filter((item) => item.productId !== productId));
   }, []);
 
@@ -183,16 +206,25 @@ export const PosPage: React.FC = () => {
   const handleClearCart = useCallback(() => {
     setCartItems([]);
     setDiscount(0);
+    setDiscountType('FIXED');
+    setCartWarning(null);
     setCurrentOrderCode(generateNewOrderCode());
   }, []);
+
+  const hasOverStockItem = cartItems.some((item) => item.quantity > item.stockQuantity);
 
   // Mở Checkout Modal khi ấn nút thanh toán hoặc F9
   const handleOpenCheckout = useCallback(() => {
     if (cartItems.length === 0 || summary.finalTotal <= 0) return;
+    if (hasOverStockItem) {
+      setCartWarning('Vui lòng điều chỉnh số lượng các mặt hàng vượt tồn kho trước khi thanh toán.');
+      return;
+    }
     scannerRef.current?.closeCamera();
     setCheckoutError(null);
+    setCartWarning(null);
     setIsCheckoutOpen(true);
-  }, [cartItems.length, summary.finalTotal]);
+  }, [cartItems.length, summary.finalTotal, hasOverStockItem]);
 
   // Xử lý xác nhận thanh toán từ CheckoutModal
   const handleConfirmPayment = useCallback(
@@ -230,12 +262,8 @@ export const PosPage: React.FC = () => {
         setIsCheckoutOpen(false);
         setIsReceiptPreviewOpen(true);
       } catch (error: unknown) {
-        const apiError = error as { response?: { data?: { detail?: string | { message?: string } } }; message?: string };
-        const detail = apiError.response?.data?.detail;
         setCheckoutError(
-          typeof detail === 'string'
-            ? detail
-            : detail?.message || apiError.message || 'Không thể hoàn tất thanh toán. Vui lòng thử lại.'
+          getApiErrorMessage(error, 'Không thể hoàn tất thanh toán. Vui lòng thử lại.')
         );
       } finally {
         setIsProcessingCheckout(false);
@@ -274,14 +302,21 @@ export const PosPage: React.FC = () => {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [isCheckoutOpen, isReceiptPreviewOpen, handleOpenCheckout]);
 
+  // Đồng bộ trạng thái toàn màn hình khi người dùng bấm Esc
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
   // Chuyển đổi toàn màn hình
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
     } else {
       document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
     }
   };
 
@@ -320,6 +355,12 @@ export const PosPage: React.FC = () => {
         </div>
       </div>
 
+      {cartWarning && (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900">
+          {cartWarning}
+        </div>
+      )}
+
       <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="flex min-h-[450px] flex-col lg:col-span-7 xl:col-span-8">
           <CartTable
@@ -345,7 +386,7 @@ export const PosPage: React.FC = () => {
               setDiscountType(type);
             }}
             onCheckout={handleOpenCheckout}
-            isDisabled={cartItems.length === 0}
+            isDisabled={cartItems.length === 0 || hasOverStockItem}
             allowTransfer={true}
           />
         </div>
@@ -417,6 +458,7 @@ export const PosPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 text-xs">
+          <NotificationDropdown user={currentUser ?? undefined} />
           {isStaff && (
             <>
               <button

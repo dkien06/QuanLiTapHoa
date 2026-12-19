@@ -17,6 +17,7 @@ import {
   type SupplierCatalogItem,
 } from '../../services/supplierPortalService';
 import { supplierDashboardService, type SupplierDashboardData } from '../../services/supplierDashboardService';
+import { getApiErrorMessage } from '../../services/api';
 
 interface SupplierDashboardProps {
   user: User;
@@ -74,7 +75,7 @@ export function SupplierDashboard({ user, activeMenu, onSelectMenu }: SupplierDa
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
-        setError(reason instanceof Error ? reason.message : 'Không thể tải dữ liệu dashboard nhà cung ứng.');
+        setError(getApiErrorMessage(reason, 'Không thể tải dữ liệu dashboard nhà cung ứng.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -355,7 +356,12 @@ function OrderRow({ order }: { order: PurchaseOrderRecord }) {
     <article className="p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-bold text-slate-900">{order.retailerName || 'Tiệm tạp hóa'}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+              {order.orderCode}
+            </span>
+            <p className="text-sm font-bold text-slate-900">{order.retailerName || 'Tiệm tạp hóa'}</p>
+          </div>
           <p className="mt-1 text-xs font-medium text-slate-700">
             {order.items.length} mặt hàng · {itemCount} sản phẩm
           </p>

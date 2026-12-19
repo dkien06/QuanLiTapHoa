@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { ManualImportPayload } from '../../types/purchaseOrder';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
 import { inventoryService } from '../../services/inventoryService';
+import { getApiErrorMessage } from '../../services/api';
 import { MOCK_MODE } from '../../mock/mockConfig';
 import { MOCK_MANUAL_IMPORT_DEFAULTS, MOCK_MANUAL_IMPORT_EXAMPLES, MOCK_MANUAL_IMPORT_SUPPLIERS } from '../../mock/mockPurchaseOrders';
 import {
@@ -34,29 +35,34 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [matchedProductNotice, setMatchedProductNotice] = useState<string | null>(null);
 
-  // Khi nhập Barcode, tự động tra cứu xem sản phẩm đã có sẵn trong kho tiệm chưa
+  // Khi nhập Barcode, tự động tra cứu xem sản phẩm đã có sẵn trong kho tiệm chưa (debounce 250ms)
   useEffect(() => {
     const trimmed = barcode.trim().toLowerCase();
     if (trimmed.length < 6) {
       return;
     }
     let active = true;
-    void inventoryService.getInventoryPage({ keyword: barcode.trim(), category: 'ALL', onlyLowStock: false, page: 1, pageSize: 10 })
-      .then((result) => {
-        if (!active) return;
-        const matched = result.products.find((product) => product.barcode.toLowerCase() === trimmed);
-        if (!matched) {
-          setMatchedProductNotice(null);
-          return;
-        }
-        setProductName(matched.name);
-        setUnit(matched.unit);
-        setCostPriceInput(matched.costPrice.toString());
-        setSellingPriceInput(matched.sellingPrice.toString());
-        setMatchedProductNotice(`Tìm thấy trong kho: "${matched.name}" (Tồn hiện tại: ${matched.stockQuantity} ${matched.unit})`);
-      })
-      .catch(() => { if (active) setMatchedProductNotice(null); });
-    return () => { active = false; };
+    const timer = window.setTimeout(() => {
+      void inventoryService.getInventoryPage({ keyword: barcode.trim(), category: 'ALL', onlyLowStock: false, page: 1, pageSize: 10 })
+        .then((result) => {
+          if (!active) return;
+          const matched = result.products.find((product) => product.barcode.toLowerCase() === trimmed);
+          if (!matched) {
+            setMatchedProductNotice(null);
+            return;
+          }
+          setProductName(matched.name);
+          setUnit(matched.unit);
+          setCostPriceInput(matched.costPrice.toString());
+          setSellingPriceInput(matched.sellingPrice.toString());
+          setMatchedProductNotice(`Tìm thấy trong kho: "${matched.name}" (Tồn hiện tại: ${matched.stockQuantity} ${matched.unit})`);
+        })
+        .catch(() => { if (active) setMatchedProductNotice(null); });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [barcode]);
 
   const quantity = parseInt(quantityInput, 10) || 0;
@@ -107,7 +113,7 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
       const record = await purchaseOrderService.createManualImportOrder(payload);
       onImportSuccess(record.orderCode, payload.productName, payload.quantity);
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Có lỗi khi nhập kho.');
+      setErrorMessage(getApiErrorMessage(err, 'Có lỗi khi nhập kho.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -207,8 +213,9 @@ export const ManualImportFormTab: React.FC<ManualImportFormTabProps> = ({
               type="text"
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
+              readOnly={!MOCK_MODE}
               placeholder="gói, lon, chai..."
-              className="w-full py-2 px-2.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 text-center focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className={`w-full py-2 px-2.5 border border-slate-300 rounded-lg text-xs font-semibold text-center focus:outline-none focus:ring-1 focus:ring-blue-500 ${MOCK_MODE ? 'bg-white text-slate-900' : 'bg-slate-100 text-slate-600 cursor-not-allowed'}`}
               required
             />
           </div>

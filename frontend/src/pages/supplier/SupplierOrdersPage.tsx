@@ -261,6 +261,7 @@ export function SupplierOrdersPage() {
       {reject && (
         <RejectOrderModal
           orderCode={reject.orderCode}
+          isSubmitting={Boolean(updatingOrderId)}
           onClose={() => setReject(undefined)}
           onConfirm={(reason) => update(reject.id, 'CANCELLED', reason)}
         />

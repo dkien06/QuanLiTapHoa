@@ -34,6 +34,7 @@ Quản lý thông tin pháp lý và định danh của từng cửa hàng tạp 
 | `store_type` | `store_type` | NOT NULL | Loại hình: `'GROCERY'` hoặc `'SUPPLIER'` |
 | `phone` | VARCHAR(20) | NULL | Số hotline liên hệ của cơ sở |
 | `address` | TEXT | NULL | Địa chỉ hoạt động kinh doanh |
+| `default_low_stock_threshold` | INTEGER | NOT NULL, DEFAULT `30`, CHECK (`default_low_stock_threshold >= 0`) | Ngưỡng cảnh báo tồn kho mặc định khi thêm sản phẩm mới |
 | `created_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm tạo cơ sở |
 | `updated_at` | TIMESTAMPTZ | NOT NULL, DEFAULT `now()` | Thời điểm cập nhật thông tin |
 
@@ -195,8 +196,9 @@ Theo dõi hợp đồng đặt hàng từ tiệm tạp hóa gửi tới nhà cun
 | `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng đặt mua |
 | `unit_price` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_price >= 0`) | Đơn giá sỉ cam kết tại thời điểm đặt |
 
-* **Ràng buộc:**
+* **Ràng buộc & Chỉ mục:**
   * `CONSTRAINT uq_purchase_item_product UNIQUE (purchase_order_id, product_id)`: Không lặp lại cùng 1 mặt hàng trong cùng đơn sỉ.
+  * `CREATE INDEX idx_purchase_order_items_product_id ON purchase_order_items(product_id)`
 
 ---
 
@@ -227,8 +229,9 @@ Lưu giao dịch bán hàng trực tiếp tại quầy tiệm tạp hóa.
 | `quantity` | INTEGER | NOT NULL, CHECK (`quantity > 0`) | Số lượng bán ra |
 | `unit_price` | NUMERIC(14, 2) | NOT NULL, CHECK (`unit_price >= 0`) | Giá bán tại thời điểm quét đơn |
 
-* **Ràng buộc:**
+* **Ràng buộc & Chỉ mục:**
   * `CONSTRAINT uq_sales_item_product UNIQUE (sales_order_id, product_id)`: Không lặp sản phẩm trong hóa đơn.
+  * `CREATE INDEX idx_sales_order_items_product_id ON sales_order_items(product_id)`
 
 > `unit_cost` đã được loại bỏ khỏi `sales_order_items` trong migration 03. Giá vốn hiện được quản lý ở tồn kho và dữ liệu sản xuất.
 

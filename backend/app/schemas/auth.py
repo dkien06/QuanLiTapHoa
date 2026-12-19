@@ -82,6 +82,40 @@ class RegisterOwnerRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100, description="Họ và tên chủ quán")
     phone: Optional[str] = Field(None, max_length=20, description="SĐT chủ quán")
 
+    @field_validator("store_name")
+    @classmethod
+    def validate_store_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Tên cửa hàng/xưởng phải có ít nhất 2 ký tự.")
+        return cleaned
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Tên đăng nhập phải có từ 3 đến 50 ký tự.")
+        if any(ch.isspace() for ch in cleaned):
+            raise ValueError("Tên đăng nhập không được chứa khoảng trắng.")
+        return cleaned
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Họ và tên phải có ít nhất 2 ký tự.")
+        return cleaned
+
+    @field_validator("store_address", "store_phone", "phone")
+    @classmethod
+    def normalize_optional_text(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
     @field_validator("password")
     @classmethod
     def check_password_bytes(cls, value: str) -> str:
@@ -93,6 +127,32 @@ class StaffCreate(BaseModel):
     password: str = Field(..., min_length=6, max_length=72, description="Mật khẩu")
     full_name: str = Field(..., min_length=2, max_length=100, description="Họ và tên nhan vien")
     phone: Optional[str] = Field(None, max_length=20, description="SĐT nhan vien")
+
+    @field_validator("username")
+    @classmethod
+    def validate_username(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Tên đăng nhập phải có từ 3 đến 50 ký tự.")
+        if any(ch.isspace() for ch in cleaned):
+            raise ValueError("Tên đăng nhập không được chứa khoảng trắng.")
+        return cleaned
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Họ và tên phải có ít nhất 2 ký tự.")
+        return cleaned
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_phone(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
     @field_validator("password")
     @classmethod

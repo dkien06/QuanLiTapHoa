@@ -20,6 +20,7 @@ import {
 interface PurchaseOrderDetailModalProps {
   order: PurchaseOrderRecord | null;
   isOpen: boolean;
+  isReceiving?: boolean;
   onClose: () => void;
   onConfirmReceived: (orderId: string) => void;
 }
@@ -27,6 +28,7 @@ interface PurchaseOrderDetailModalProps {
 export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> = ({
   order,
   isOpen,
+  isReceiving = false,
   onClose,
   onConfirmReceived,
 }) => {
@@ -107,6 +109,7 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
   const isEligibleToReceive = order.status === 'SHIPPING';
 
   const handleConfirmReceiveSubmit = () => {
+    if (isReceiving) return;
     onConfirmReceived(order.id);
     setShowConfirmPopup(false);
   };
@@ -212,6 +215,12 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
                 <div className="mt-2 p-2.5 bg-amber-50/70 border border-amber-200/70 rounded-lg text-xs text-amber-900">
                   <span className="font-semibold">Ghi chú đơn hàng: </span>
                   <span>{order.note}</span>
+                </div>
+              )}
+              {order.cancellationReason && (
+                <div className="mt-2 p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
+                  <span className="font-semibold">Lý do hủy đơn: </span>
+                  <span>{order.cancellationReason}</span>
                 </div>
               )}
             </div>
@@ -363,18 +372,20 @@ export const PurchaseOrderDetailModal: React.FC<PurchaseOrderDetailModalProps> =
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
+                  disabled={isReceiving}
                   onClick={() => setShowConfirmPopup(false)}
-                  className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer"
+                  className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer disabled:opacity-50"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="button"
+                  disabled={isReceiving}
                   onClick={handleConfirmReceiveSubmit}
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Xác Nhận Nhập Kho</span>
+                  <span>{isReceiving ? 'Đang xử lý...' : 'Xác Nhận Nhập Kho'}</span>
                 </button>
               </div>
             </div>

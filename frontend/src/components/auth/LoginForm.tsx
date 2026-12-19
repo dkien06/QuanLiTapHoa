@@ -17,10 +17,28 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+
+  const mergedErrors = { ...fieldErrors, ...localErrors };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({ username: username.trim(), password });
+    const trimmedUsername = username.trim();
+    const nextErrors: Record<string, string> = {};
+    if (trimmedUsername.length < 3 || trimmedUsername.length > 50) {
+      nextErrors.username = 'Tên đăng nhập phải có từ 3 đến 50 ký tự.';
+    }
+    if (password.length < 6 || password.length > 72) {
+      nextErrors.password = 'Mật khẩu phải có từ 6 đến 72 ký tự.';
+    } else if (new TextEncoder().encode(password).length > 72) {
+      nextErrors.password = 'Mật khẩu không được vượt quá 72 byte UTF-8.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setLocalErrors(nextErrors);
+      return;
+    }
+    setLocalErrors({});
+    onSubmit({ username: trimmedUsername, password });
   };
 
   return (
@@ -36,21 +54,23 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           <input
             type="text"
             required
+            minLength={3}
+            maxLength={50}
             autoComplete="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder={MOCK_FORM_EXAMPLES.groceryUsername}
             className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white text-slate-800 text-sm transition-all duration-200 ${
-              fieldErrors.username
+              mergedErrors.username
                 ? 'border-red-400 focus:ring-red-500 bg-red-50/40'
                 : 'border-slate-200 focus:ring-blue-500'
             }`}
           />
         </div>
-        {fieldErrors.username && (
+        {mergedErrors.username && (
           <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1 font-medium">
             <AlertCircle className="w-3.5 h-3.5" />
-            <span>{fieldErrors.username}</span>
+            <span>{mergedErrors.username}</span>
           </p>
         )}
       </div>
@@ -66,12 +86,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           <input
             type={showPassword ? 'text' : 'password'}
             required
+            minLength={6}
+            maxLength={72}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Nhập mật khẩu..."
             className={`w-full pl-10 pr-11 py-2.5 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white text-slate-800 text-sm transition-all duration-200 ${
-              fieldErrors.password
+              mergedErrors.password
                 ? 'border-red-400 focus:ring-red-500 bg-red-50/40'
                 : 'border-slate-200 focus:ring-blue-500'
             }`}
@@ -85,10 +107,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
           </button>
         </div>
-        {fieldErrors.password && (
+        {mergedErrors.password && (
           <p className="mt-1.5 text-xs text-red-600 flex items-center gap-1 font-medium">
             <AlertCircle className="w-3.5 h-3.5" />
-            <span>{fieldErrors.password}</span>
+            <span>{mergedErrors.password}</span>
           </p>
         )}
       </div>

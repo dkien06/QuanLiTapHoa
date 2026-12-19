@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { PurchaseOrderRecord, PurchaseOrderStatus } from '../../types/purchaseOrder';
 import { purchaseOrderService } from '../../services/purchaseOrderService';
+import { getApiErrorMessage } from '../../services/api';
 import { PurchaseOrderDetailModal } from './PurchaseOrderDetailModal';
 import { OrderStatusSwitch } from '../orders/OrderStatusSwitch';
 import { ORDER_TRACKING_STATUSES } from '../orders/orderStatusConstants';
@@ -62,6 +63,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
   const [orderToReceive, setOrderToReceive] =
     useState<PurchaseOrderRecord | null>(null);
   const [showReceivePopup, setShowReceivePopup] = useState(false);
+  const [receivingOrderId, setReceivingOrderId] = useState<string | null>(null);
 
   // Load orders
   const loadOrders = useCallback(async () => {
@@ -101,7 +103,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
       totalAmountSpent: all.filter((order) => order.status === 'RECEIVED').reduce((sum, order) => sum + order.totalAmount, 0),
     });
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Không thể tải đơn hàng.');
+      setLoadError(getApiErrorMessage(error, 'Không thể tải đơn hàng.'));
     }
   }, [selectedStatus, keyword, allowedStatuses]);
 
@@ -198,6 +200,9 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
 
   // Handle Confirm Receive Order
   const handleConfirmReceiveOrder = async (orderId: string) => {
+    if (receivingOrderId) return;
+    setReceivingOrderId(orderId);
+    setLoadError('');
     try {
       const updated = MOCK_MODE
         ? purchaseOrderService.confirmReceivedOrder(orderId)
@@ -216,7 +221,11 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
         onOrderReceivedSuccess(updated.orderCode);
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Có lỗi khi xác nhận nhận hàng.');
+      setLoadError(getApiErrorMessage(err, 'Có lỗi khi xác nhận nhận hàng.'));
+      setShowReceivePopup(false);
+      setOrderToReceive(null);
+    } finally {
+      setReceivingOrderId(null);
     }
   };
 
@@ -640,6 +649,7 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
       <PurchaseOrderDetailModal
         order={selectedOrderForDetail}
         isOpen={isDetailModalOpen}
+        isReceiving={Boolean(receivingOrderId)}
         onClose={() => {
           setIsDetailModalOpen(false);
           setSelectedOrderForDetail(null);
@@ -686,21 +696,23 @@ export const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
+                disabled={Boolean(receivingOrderId)}
                 onClick={() => {
                   setShowReceivePopup(false);
                   setOrderToReceive(null);
                 }}
-                className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer"
+                className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer disabled:opacity-50"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
+                disabled={Boolean(receivingOrderId)}
                 onClick={() => handleConfirmReceiveOrder(orderToReceive.id)}
-                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Xác Nhận Nhập Kho</span>
+                <span>{receivingOrderId ? 'Đang xử lý...' : 'Xác Nhận Nhập Kho'}</span>
               </button>
             </div>
           </div>

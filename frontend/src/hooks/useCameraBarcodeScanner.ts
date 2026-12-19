@@ -266,11 +266,13 @@ export const useCameraBarcodeScanner = ({
             lastScannedRef.current = { code: rawText, timestamp: now };
             isProcessingRef.current = true;
 
-            Promise.resolve(onDetectedRef.current(rawText)).finally(() => {
-              if (!isStale()) {
-                isProcessingRef.current = false;
-              }
-            });
+            Promise.resolve(onDetectedRef.current(rawText))
+              .catch(() => {})
+              .finally(() => {
+                if (!isStale()) {
+                  isProcessingRef.current = false;
+                }
+              });
           }
         );
 

@@ -63,6 +63,7 @@ export function SupplierNewProductPage() {
   const productionMode = isStaff || searchParams.get('mode') === 'production';
   const [form, setForm] = useState(initialForm);
   const [image, setImage] = useState<File | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -123,6 +124,7 @@ export function SupplierNewProductPage() {
       );
       setForm(initialForm);
       setImage(null);
+      setFileInputKey((k) => k + 1);
     } catch (reason) {
       setError(getSubmitErrorMessage(reason));
     } finally {
@@ -271,9 +273,31 @@ export function SupplierNewProductPage() {
               </Field>
               <Field label="Ảnh sản phẩm">
                 <input
+                  key={fileInputKey}
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
-                  onChange={(event) => setImage(event.target.files?.[0] ?? null)}
+                  onChange={(event) => {
+                    const selected = event.target.files?.[0] ?? null;
+                    if (!selected) {
+                      setImage(null);
+                      return;
+                    }
+                    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+                    if (!allowedTypes.has(selected.type)) {
+                      setError('Chỉ hỗ trợ ảnh định dạng JPEG, PNG, WEBP hoặc GIF.');
+                      setImage(null);
+                      setFileInputKey((k) => k + 1);
+                      return;
+                    }
+                    if (selected.size > 5 * 1024 * 1024) {
+                      setError('Kích thước ảnh không được vượt quá 5 MB.');
+                      setImage(null);
+                      setFileInputKey((k) => k + 1);
+                      return;
+                    }
+                    setError('');
+                    setImage(selected);
+                  }}
                   className={inputClass}
                 />
                 <span className="mt-1 block text-xs font-normal text-slate-500">

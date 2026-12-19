@@ -80,7 +80,7 @@ class SettingsService:
         if "name" in data.model_fields_set:
             if data.name is None:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="Tên cửa hàng/xưởng không được để trống.",
                 )
             updates["name"] = data.name
@@ -91,7 +91,7 @@ class SettingsService:
         if "default_low_stock_threshold" in data.model_fields_set:
             if data.default_low_stock_threshold is None:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="Ngưỡng cảnh báo tồn kho mặc định không được để trống.",
                 )
             updates["default_low_stock_threshold"] = data.default_low_stock_threshold

@@ -3,6 +3,8 @@ from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -83,10 +85,10 @@ async def get_current_user(
         raise credentials_exception
 
     if not user.is_active:
-        raise HTTPException (
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Tài khoản này đã bị vô hiệu hóa"
-
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Tài khoản này đã bị vô hiệu hóa",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     return user
@@ -108,14 +110,27 @@ async def require_owner(current_user: User = Depends(get_current_user)) -> User:
 get_current_owner = require_owner
 
 
+async def resolve_user_store(current_user: User, db: AsyncSession) -> Optional[Store]:
+    """Lấy Store an toàn cho cả SQLAlchemy ORM (tránh MissingGreenlet) và SimpleNamespace mock."""
+    store = None
+    try:
+        insp = sa_inspect(current_user)
+    except NoInspectionAvailable:
+        store = getattr(current_user, "store", None)
+    else:
+        if "store" not in insp.unloaded:
+            store = current_user.store
+    if store is None:
+        store = await db.get(Store, current_user.store_id)
+    return store
+
+
 async def get_current_store(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Store:
     """Lấy Store tương ứng với current_user (tận dụng relationship đã load sẵn nếu có)."""
-    store = getattr(current_user, "store", None)
-    if store is None:
-        store = await db.get(Store, current_user.store_id)
+    store = await resolve_user_store(current_user, db)
     if store is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -134,9 +149,7 @@ def require_store_type(*allowed_types: StoreType, owner_only: bool = False):
         current_user: User = Depends(user_dependency),
         db: AsyncSession = Depends(get_db),
     ) -> User:
-        store = getattr(current_user, "store", None)
-        if store is None:
-            store = await db.get(Store, current_user.store_id)
+        store = await resolve_user_store(current_user, db)
         if store is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

@@ -6,20 +6,14 @@ import type {
   InventoryStats,
   StoreCategory,
 } from '../types/inventory';
-import api from './api';
+import api, { resolveAssetUrl } from './api';
 import { MOCK_ACTIVE_PRODUCTS as MOCK_PRODUCTS } from '../mock/mockProducts';
 import { MOCK_MODE, requireMockMode } from '../mock/mockConfig';
 import { MOCK_DEFAULT_PRODUCT_CATEGORY, MOCK_DEFAULT_STOCK_ALERT, MOCK_IMPORTED_PRODUCT_CATEGORY, MOCK_STOCK_ALERTS } from '../mock/mockInventory';
 import type { SupplierCatalogItem } from './supplierPortalService';
 
-const resolveProductImageUrl = (imageUrl: string | null): string | null => {
-  if (!imageUrl) return null;
-  try {
-    return new URL(imageUrl, api.defaults.baseURL).toString();
-  } catch {
-    return imageUrl;
-  }
-};
+const resolveProductImageUrl = (imageUrl: string | null): string | null =>
+  resolveAssetUrl(imageUrl) ?? null;
 
 export interface SupplierInventoryStats {
   totalProducts: number;
@@ -121,6 +115,7 @@ interface InventoryListApiResponse {
     unit: string | null;
     category_name: string | null;
     category_id: string | null;
+    system_category_name?: string | null;
     image_url: string | null;
     stock_quantity: number;
     cost_price: number | string;
@@ -266,6 +261,7 @@ export const inventoryService = {
     if (!MOCK_MODE) {
       const response = await api.patch<InventoryItemApiResponse>(`/inventory/${id}`, {
         selling_price: payload.sellingPrice,
+        ...(payload.costPrice !== undefined ? { cost_price: payload.costPrice } : {}),
         min_stock_alert: payload.minStockAlert,
         category_id: payload.categoryId ?? null,
       });
@@ -276,6 +272,7 @@ export const inventoryService = {
         name: item.name,
         unit: 'sản phẩm',
         categoryName: item.category_name || '',
+        systemCategoryName: item.system_category_name || undefined,
         categoryId: item.category_id,
         imageUrl: resolveProductImageUrl(item.image_url),
         stockQuantity: item.stock_quantity,
@@ -308,6 +305,7 @@ export const inventoryService = {
           name: item.name,
           unit: 'sản phẩm',
           categoryName: item.category_name || '',
+          systemCategoryName: item.system_category_name || undefined,
           categoryId: item.category_id,
           imageUrl: resolveProductImageUrl(item.image_url),
           stockQuantity: item.stock_quantity,

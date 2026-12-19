@@ -239,8 +239,16 @@ export const authService = {
     } catch (error: unknown) {
       const status = this.getErrorStatus(error);
 
-      // Token không hợp lệ hoặc hết hạn
-      if (status === 401) {
+      // Token không hợp lệ, hết hạn, hoặc tài khoản đã bị vô hiệu hóa
+      const errDetail = this.getErrorData(error)?.detail;
+      const normalizedDetail =
+        typeof errDetail === 'string'
+          ? errDetail.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+          : '';
+      const isInactive =
+        (status === 400 || status === 403) && normalizedDetail.includes('vo hieu hoa');
+
+      if (status === 401 || isInactive) {
         this.logout();
         return null;
       }
@@ -308,10 +316,27 @@ export const authService = {
     };
 
     // Xử lý các kiểu định dạng của detail
+    const normalizeText = (text: string) =>
+      text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase();
+
     if (typeof detail === 'string') {
       message = detail;
-      if (status === 400 && (detail.toLowerCase().includes('tên đăng nhập') || detail.toLowerCase().includes('username'))) {
-        fields = { username: detail };
+      const norm = normalizeText(detail);
+      if (
+        (status === 400 || status === 409) &&
+        (norm.includes('ten dang nhap') || norm.includes('username')) &&
+        !norm.includes('mat khau')
+      ) {
+        fields = { username: 'Tên đăng nhập đã được sử dụng.' };
+        code = 'USERNAME_TAKEN';
+      } else if ((status === 400 || status === 403) && norm.includes('vo hieu hoa')) {
+        code = 'ACCOUNT_INACTIVE';
+        message = 'Tài khoản đã bị khóa hoặc vô hiệu hóa.';
       }
     } else if (Array.isArray(detail)) {
       // FastAPI default 422 validation errors array
@@ -321,7 +346,7 @@ export const authService = {
       detail.forEach((item: FastApiValidationErrorItem) => {
         const rawField = String(item.loc[item.loc.length - 1]);
         const mappedField = fieldMap[rawField] || rawField;
-        fields![mappedField] = item.msg;
+        fields![mappedField] = item.msg.replace(/^Value error,\s*/i, '');
       });
     } else if (typeof detail === 'object' && detail !== null) {
       // Thống nhất chuẩn theo hợp đồng: { code, message, fields }

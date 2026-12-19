@@ -28,7 +28,7 @@ class AuthService:
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Ten dang nhap da duoc su dung"
+                detail="Tên đăng nhập đã được sử dụng",
             )
 
         new_store = Store(
@@ -38,30 +38,28 @@ class AuthService:
             address=data.store_address,
         )
 
-        created_store = await self.store_repo.create_store(new_store)
-
-
         hashed_password = get_password_hash(password=data.password)
 
-        owner_user = User(
-            store_id=created_store.id,
-            username=data.username,
-            password_hash=hashed_password,
-            full_name=data.full_name,
-            phone=data.phone,
-            role=UserRole.OWNER,
-            is_active=True,
-        )
-
-        created_user = await self.user_repo.create_user(owner_user)
-
         try:
+            created_store = await self.store_repo.create_store(new_store)
+
+            owner_user = User(
+                store_id=created_store.id,
+                username=data.username,
+                password_hash=hashed_password,
+                full_name=data.full_name,
+                phone=data.phone,
+                role=UserRole.OWNER,
+                is_active=True,
+            )
+
+            created_user = await self.user_repo.create_user(owner_user)
             await self.user_repo.db.commit()
         except IntegrityError as exc:
             await self.user_repo.db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Ten dang nhap da duoc su dung",
+                detail="Tên đăng nhập đã được sử dụng",
             ) from exc
 
         return self._generate_token(user=created_user)
@@ -73,8 +71,8 @@ class AuthService:
         existing_user = await self.user_repo.get_user_by_name(data.username)
         if existing_user:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Tên đăng nhập đã được sử dụng"
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Tên đăng nhập đã được sử dụng",
             )
 
         staff_user = User(
@@ -87,8 +85,15 @@ class AuthService:
             is_active=True,
         )
 
-        created_staff = await self.user_repo.create_user(staff_user)
-        await self.user_repo.db.commit()
+        try:
+            created_staff = await self.user_repo.create_user(staff_user)
+            await self.user_repo.db.commit()
+        except IntegrityError as exc:
+            await self.user_repo.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Tên đăng nhập đã được sử dụng",
+            ) from exc
 
         return created_staff
 
@@ -98,14 +103,14 @@ class AuthService:
         if not user or not verify_password(password, user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Ten dang nhap hoac mat khau khong chinh xac",
+                detail="Tên đăng nhập hoặc mật khẩu không chính xác",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
         if not user.is_active:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Tai khoan bi vo hieu hoa"
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản đã bị khóa hoặc vô hiệu hóa",
             )
 
         return user

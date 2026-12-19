@@ -4,11 +4,12 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, require_grocery_owner
+from app.core.dependencies import get_current_user, require_grocery_owner, resolve_user_store
 from app.models.enums import PurchaseOrderStatus, StoreType, UserRole
 from app.models.inventory import StoreInventory
 from app.models.order import PurchaseOrder, PurchaseOrderItem
@@ -28,6 +29,9 @@ from app.schemas.purchase_order import (
 from app.services.notification import NotificationService
 
 router = APIRouter(prefix="/purchase-orders", tags=["Purchase Orders"])
+
+MAX_INT32 = 2_147_483_647
+MAX_MONEY = Decimal("999999999999.99")
 
 
 def _notification_service(db: AsyncSession) -> NotificationService:
@@ -85,9 +89,7 @@ def _as_response(order: PurchaseOrder) -> PurchaseOrderResponse:
 
 
 async def _store_type(user: User, db: AsyncSession) -> StoreType:
-    store = getattr(user, "store", None)
-    if store is None:
-        store = await db.get(Store, user.store_id)
+    store = await resolve_user_store(user, db)
     if store is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy cửa hàng.")
     return store.store_type
@@ -224,6 +226,11 @@ async def create_purchase_order(
             raise HTTPException(status_code=422, detail=f"Tồn kho xưởng không đủ cho {inventory.product.original_name}.")
         unit_price = inventory.selling_price
         total += unit_price * line.quantity
+        if total > MAX_MONEY:
+            raise HTTPException(
+                status_code=422,
+                detail="Tổng giá trị đơn hàng vượt quá giới hạn cho phép.",
+            )
         order.items.append(PurchaseOrderItem(
             product_id=line.product_id,
             quantity=line.quantity,
@@ -325,6 +332,8 @@ async def update_purchase_order_status(
     grocery_store = await db.get(Store, order.grocery_store_id)
     supplier_store = await db.get(Store, order.supplier_store_id)
 
+    grocery_low_stock_targets: list[tuple[StoreInventory, str]] = []
+    created_new_grocery_inventory = False
     if store_type == StoreType.GROCERY and target == PurchaseOrderStatus.RECEIVED:
         default_threshold = (
             grocery_store.default_low_stock_threshold
@@ -350,8 +359,20 @@ async def update_purchase_order_status(
                     low_stock_threshold=default_threshold,
                 )
                 db.add(inventory)
+                created_new_grocery_inventory = True
+            if inventory.quantity + line.quantity > MAX_INT32:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Tồn kho sau khi nhận hàng vượt quá giới hạn cho phép.",
+                )
             inventory.quantity += line.quantity
             inventory.cost_price = line.unit_price
+            prod_name = inventory.custom_name or "Sản phẩm"
+            if inventory.quantity <= inventory.low_stock_threshold:
+                product = await db.get(Product, line.product_id)
+                if product is not None:
+                    prod_name = inventory.custom_name or product.original_name
+            grocery_low_stock_targets.append((inventory, prod_name))
 
     order.status = target
     if target == PurchaseOrderStatus.RECEIVED:
@@ -359,21 +380,39 @@ async def update_purchase_order_status(
     if target == PurchaseOrderStatus.CANCELLED:
         order.cancellation_reason = payload.reason.strip() if payload.reason and payload.reason.strip() else None
 
-    noti_service = _notification_service(db)
-    await noti_service.notify_purchase_order_event(
-        order=order,
-        target_status=target,
-        actor=current_user,
-        grocery_store_name=grocery_store.name if grocery_store else None,
-        supplier_store_name=supplier_store.name if supplier_store else None,
-    )
-    for inv, prod_name in supplier_low_stock_targets:
-        await noti_service.notify_low_stock(
-            store_id=order.supplier_store_id,
-            inventory=inv,
-            product_name=prod_name,
-        )
+    try:
+        if created_new_grocery_inventory and isinstance(db, AsyncSession):
+            await db.flush()
 
-    await db.commit()
+        noti_service = _notification_service(db)
+        await noti_service.notify_purchase_order_event(
+            order=order,
+            target_status=target,
+            actor=current_user,
+            grocery_store_name=grocery_store.name if grocery_store else None,
+            supplier_store_name=supplier_store.name if supplier_store else None,
+        )
+        for inv, prod_name in supplier_low_stock_targets:
+            await noti_service.notify_low_stock(
+                store_id=order.supplier_store_id,
+                inventory=inv,
+                product_name=prod_name,
+            )
+        sync_fn = getattr(noti_service, "sync_low_stock_state", None)
+        if callable(sync_fn):
+            for inv, prod_name in grocery_low_stock_targets:
+                await sync_fn(
+                    store_id=order.grocery_store_id,
+                    inventory=inv,
+                    product_name=prod_name,
+                )
+
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Xung đột dữ liệu khi cập nhật trạng thái đơn hàng, vui lòng thử lại.",
+        ) from exc
     updated = (await db.execute(_order_query().where(PurchaseOrder.id == order.id))).unique().scalar_one()
     return _as_response(updated)

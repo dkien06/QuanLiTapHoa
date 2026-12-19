@@ -84,6 +84,19 @@ class OrderRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_custom_names_by_product_ids(
+        self, store_id: uuid.UUID, product_ids: List[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        if not product_ids:
+            return {}
+        stmt = select(StoreInventory.product_id, StoreInventory.custom_name).where(
+            StoreInventory.store_id == store_id,
+            StoreInventory.product_id.in_(product_ids),
+            StoreInventory.custom_name.is_not(None),
+        )
+        result = await self.db.execute(stmt)
+        return {pid: cname for pid, cname in result.all() if cname}
+
 
 
 # Hiện tại OrderRepository đang tạm làm thêm việc của Kho(Inventory) và Thông báo (Notification).

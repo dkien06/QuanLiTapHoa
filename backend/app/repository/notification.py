@@ -112,3 +112,18 @@ class NotificationRepository:
         )
         result = await self.db.execute(stmt)
         return set(result.scalars().all())
+
+    async def resolve_low_stock_by_inventory(
+        self, store_inventory_id: uuid.UUID
+    ) -> int:
+        stmt = (
+            update(Notification)
+            .where(
+                Notification.type == NotificationType.LOW_STOCK,
+                Notification.store_inventory_id == store_inventory_id,
+                Notification.is_read.is_(False),
+            )
+            .values(is_read=True)
+        )
+        result = await self.db.execute(stmt)
+        return int(result.rowcount or 0)

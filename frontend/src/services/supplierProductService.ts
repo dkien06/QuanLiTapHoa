@@ -1,4 +1,4 @@
-import api from './api';
+import api, { resolveAssetUrl } from './api';
 
 export interface CreateSupplierProductInput {
   barcode: string;
@@ -79,7 +79,7 @@ export const supplierProductService = {
       name: data.name,
       categoryName: data.category_name,
       description: data.description,
-      imageUrl: data.image_url ? new URL(data.image_url, api.defaults.baseURL).toString() : null,
+      imageUrl: resolveAssetUrl(data.image_url) ?? null,
       wholesalePrice: Number(data.wholesale_price),
       stockQuantity: data.stock_quantity,
       reusedExistingProduct: data.reused_existing_product,

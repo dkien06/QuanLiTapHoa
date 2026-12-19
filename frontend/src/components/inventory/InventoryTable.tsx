@@ -37,7 +37,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({ products, total,
             const art = ['🥫', '🥤', '🍜', '🧴', '🍪', '🧃', '🧼', '🍚'][((page - 1) * pageSize + index) % 8];
             return (
               <article key={product.id} className="group overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md">
-                <button type="button" onClick={() => onEditProduct ? onEditProduct(product) : setDetail(product)} className="block w-full text-left" aria-label={`${onEditProduct ? 'Chỉnh sửa' : 'Xem chi tiết'} ${product.name}`}>
+                <button type="button" onClick={() => setDetail(product)} className="block w-full text-left" aria-label={`Xem chi tiết ${product.name}`}>
                   <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-gradient-to-br from-sky-50 via-blue-50 to-indigo-100">
                     <span className="text-6xl drop-shadow-sm transition duration-200 group-hover:scale-110" aria-hidden="true">{art}</span>
                     {product.imageUrl && <img src={product.imageUrl} alt={product.name} loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain p-2" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}

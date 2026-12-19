@@ -1,9 +1,9 @@
 from decimal import Decimal
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from fastapi import HTTPException, status
 import math
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from app.models.inventory import StoreInventory
 from app.models.order import SalesOrder, SalesOrderItem
 from app.models.user import User
@@ -17,6 +17,18 @@ from app.schemas.order import (
     OrderHistoryListResponse,
     OrderItemHistoryResponse
 )
+
+MAX_MONEY = Decimal("999999999999.99")
+REPORT_TIMEZONE = timezone(timedelta(hours=7))
+
+
+def _normalize_dt(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=REPORT_TIMEZONE)
+    return dt
+
 
 class OrderService:
     def __init__(
@@ -80,9 +92,15 @@ class OrderService:
             if inventory.quantity <= inventory.low_stock_threshold:
                 low_stock_targets.append((inventory, product_name))
 
+        if subtotal_amount > MAX_MONEY:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Tổng giá trị hóa đơn vượt quá giới hạn cho phép.",
+            )
+
         if data.discount_amount > subtotal_amount:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Mức giảm giá không được lớn hơn tổng tiền hàng.",
             )
 
@@ -118,11 +136,17 @@ class OrderService:
             ],
         )
 
-    def _map_order_response(self, order: SalesOrder) -> OrderHistoryItemResponse:
+    def _map_order_response(
+        self, order: SalesOrder, custom_names: Optional[Dict[uuid.UUID, str]] = None
+    ) -> OrderHistoryItemResponse:
         #helper map tu model salesorder sang orderHistoryItemResponse
+        name_map = custom_names or {}
         items_response = []
         for it in order.items:
-            prod_name = it.product.original_name if it.product else "Sản phẩm không xác định"
+            prod_name = (
+                name_map.get(it.product_id)
+                or (it.product.original_name if it.product else "Sản phẩm không xác định")
+            )
             prod_barcode = it.product.barcode if it.product else ""
             subtotal = it.unit_price * it.quantity
 
@@ -157,17 +181,32 @@ class OrderService:
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None
     ) -> OrderHistoryListResponse:
+        norm_start = _normalize_dt(start_date)
+        norm_end = _normalize_dt(end_date)
+        if norm_start and norm_end and norm_start > norm_end:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Ngày bắt đầu không được lớn hơn ngày kết thúc.",
+            )
+
         orders, total = await self.order_repo.get_orders_by_store(
             store_id=current_user.store_id,
             page=page,
             page_size=page_size,
-            start_date=start_date,
-            end_date=end_date,
+            start_date=norm_start,
+            end_date=norm_end,
         )
+
+        custom_names: Dict[uuid.UUID, str] = {}
+        lookup_fn = getattr(self.order_repo, "get_custom_names_by_product_ids", None)
+        if callable(lookup_fn) and orders:
+            product_ids = list({it.product_id for o in orders for it in o.items})
+            if product_ids:
+                custom_names = await lookup_fn(current_user.store_id, product_ids)
 
         total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
 
-        items = [self._map_order_response(o) for o in orders]
+        items = [self._map_order_response(o, custom_names) for o in orders]
 
         return OrderHistoryListResponse(
             items=items,
@@ -188,7 +227,12 @@ class OrderService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Không tìm thấy đơn hàng trong cửa hàng này.",
             )
-        return self._map_order_response(order)
+        custom_names: Dict[uuid.UUID, str] = {}
+        lookup_fn = getattr(self.order_repo, "get_custom_names_by_product_ids", None)
+        if callable(lookup_fn) and order.items:
+            product_ids = list({it.product_id for it in order.items})
+            custom_names = await lookup_fn(current_user.store_id, product_ids)
+        return self._map_order_response(order, custom_names)
 
 # Khi đã tách InventoryRepository và NotificationRepository ở tầng Repository, 
 # bạn cập nhật OrderService như sau:

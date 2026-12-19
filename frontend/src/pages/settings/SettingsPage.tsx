@@ -183,6 +183,13 @@ export const SettingsPage: React.FC = () => {
       });
       return;
     }
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      setPasswordFeedback({
+        type: 'error',
+        message: 'Mật khẩu mới không được vượt quá 72 byte UTF-8.',
+      });
+      return;
+    }
     if (newPassword === currentPassword) {
       setPasswordFeedback({
         type: 'error',

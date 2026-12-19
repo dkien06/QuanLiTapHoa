@@ -41,7 +41,10 @@ export const B2BOrderFormTab: React.FC<B2BOrderFormTabProps> = ({ onOrderSuccess
       return next;
     });
   };
-  const updateQuantity = (id: string, value: number) => setQuantities(previous => ({ ...previous, [id]: Math.max(0, value) }));
+  const updateQuantity = (id: string, value: number, maxQty?: number) => {
+    const clamped = Math.max(0, maxQty !== undefined ? Math.min(value, maxQty) : value);
+    setQuantities(previous => ({ ...previous, [id]: clamped }));
+  };
   const selectedItems = (currentSupplier?.catalog || []).map(product => ({ ...product, quantity: quantities[product.productId] || 0, subtotal: (quantities[product.productId] || 0) * product.wholesalePrice })).filter(item => item.quantity > 0);
   const totalQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = selectedItems.reduce((sum, item) => sum + item.subtotal, 0);
@@ -52,6 +55,13 @@ export const B2BOrderFormTab: React.FC<B2BOrderFormTabProps> = ({ onOrderSuccess
     if (selectedItems.length === 0) { setErrorMessage('Vui lòng chọn số lượng cho ít nhất một sản phẩm.'); return; }
     const invalid = selectedItems.find(item => item.quantity < item.minOrderQuantity);
     if (invalid) { setErrorMessage(`"${invalid.name}" cần đặt tối thiểu ${invalid.minOrderQuantity} ${invalid.unit}.`); return; }
+    const overStock = selectedItems.find(
+      item => item.availableQuantity !== undefined && item.quantity > item.availableQuantity,
+    );
+    if (overStock) {
+      setErrorMessage(`"${overStock.name}" chỉ còn ${overStock.availableQuantity} ${overStock.unit} tại xưởng.`);
+      return;
+    }
     setIsSubmitting(true);
     try {
       const record = await purchaseOrderService.createB2BOrder(currentSupplier.id, selectedItems.map(item => ({ productId: item.productId, quantity: item.quantity })), orderNote.trim() || undefined);
@@ -80,6 +90,9 @@ export const B2BOrderFormTab: React.FC<B2BOrderFormTabProps> = ({ onOrderSuccess
       <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:gap-4 sm:p-4 lg:grid-cols-4">
         {currentSupplier.catalog.map((product) => {
           const quantity = quantities[product.productId] || 0;
+          const maxQty = product.availableQuantity;
+          const outOfStock = maxQty !== undefined && maxQty <= 0;
+          const overStock = maxQty !== undefined && quantity > maxQty;
           const underMinimum = quantity > 0 && quantity < product.minOrderQuantity;
           const initials = product.name
             .trim()
@@ -88,18 +101,23 @@ export const B2BOrderFormTab: React.FC<B2BOrderFormTabProps> = ({ onOrderSuccess
             .map((word) => word.charAt(0).toUpperCase())
             .join('') || 'SP';
           return <article key={product.productId} className={`overflow-hidden rounded-xl border transition ${quantity > 0 ? 'border-blue-300 ring-1 ring-blue-100' : 'border-slate-200'}`}>
-            {product.imageUrl ? (
-              <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-                <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
-              </div>
-            ) : (
-              <div className="flex aspect-[4/3] items-center justify-center bg-slate-100 text-xl font-bold tracking-wider text-slate-400">
-                {initials}
-              </div>
-            )}
-            <div className="p-3"><h4 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-slate-800">{product.name}</h4><p className="mt-2 text-base font-extrabold text-blue-700">{product.wholesalePrice.toLocaleString('vi-VN')} đ</p><p className="text-xs text-slate-500">/ {product.unit}</p>
-              <div className="mt-3 flex items-center justify-between gap-2"><span className="text-[11px] text-slate-500">Tối thiểu {product.minOrderQuantity}</span><div className="flex items-center gap-1"><button type="button" aria-label={`Giảm ${product.name}`} onClick={() => updateQuantity(product.productId, quantity <= product.minOrderQuantity ? 0 : quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"><Minus className="h-3.5 w-3.5"/></button><input type="number" min="0" aria-label={`Số lượng ${product.name}`} value={quantity} onChange={event => updateQuantity(product.productId, parseInt(event.target.value, 10) || 0)} className={`h-8 w-12 rounded-lg border text-center text-sm font-bold ${underMinimum ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}/><button type="button" aria-label={`Tăng ${product.name}`} onClick={() => updateQuantity(product.productId, quantity === 0 ? product.minOrderQuantity : quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"><Plus className="h-3.5 w-3.5"/></button></div></div>
-              {underMinimum && <p className="mt-1 text-[10px] font-medium text-rose-600">Chưa đạt số lượng tối thiểu</p>}{quantity > 0 && <p className="mt-2 border-t border-slate-100 pt-2 text-right text-xs font-bold text-slate-700">Tạm tính {(quantity * product.wholesalePrice).toLocaleString('vi-VN')} đ</p>}
+            <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-100 text-xl font-bold tracking-wider text-slate-400">
+              <span aria-hidden="true">{initials}</span>
+              {product.imageUrl && (
+                <img
+                  src={product.imageUrl}
+                  alt={product.name}
+                  className="absolute inset-0 h-full w-full bg-white object-cover"
+                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                />
+              )}
+            </div>
+            <div className="p-3"><h4 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-slate-800">{product.name}</h4><p className="mt-2 text-base font-extrabold text-blue-700">{product.wholesalePrice.toLocaleString('vi-VN')} đ</p><p className="text-xs text-slate-500">/ {product.unit}{maxQty !== undefined ? ` · Tồn xưởng: ${maxQty}` : ''}</p>
+              <div className="mt-3 flex items-center justify-between gap-2"><span className="text-[11px] text-slate-500">Tối thiểu {product.minOrderQuantity}</span><div className="flex items-center gap-1"><button type="button" disabled={outOfStock || quantity === 0} aria-label={`Giảm ${product.name}`} onClick={() => updateQuantity(product.productId, quantity <= product.minOrderQuantity ? 0 : quantity - 1, maxQty)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40"><Minus className="h-3.5 w-3.5"/></button><input type="number" min="0" max={maxQty} disabled={outOfStock} aria-label={`Số lượng ${product.name}`} value={quantity} onChange={event => updateQuantity(product.productId, parseInt(event.target.value, 10) || 0, maxQty)} className={`h-8 w-12 rounded-lg border text-center text-sm font-bold disabled:bg-slate-100 ${underMinimum || overStock ? 'border-rose-400 bg-rose-50' : 'border-slate-200'}`}/><button type="button" disabled={outOfStock || (maxQty !== undefined && quantity >= maxQty)} aria-label={`Tăng ${product.name}`} onClick={() => updateQuantity(product.productId, quantity === 0 ? product.minOrderQuantity : quantity + 1, maxQty)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40"><Plus className="h-3.5 w-3.5"/></button></div></div>
+              {outOfStock && <p className="mt-1 text-[10px] font-medium text-rose-600">Xưởng đang hết hàng</p>}
+              {!outOfStock && underMinimum && <p className="mt-1 text-[10px] font-medium text-rose-600">Chưa đạt số lượng tối thiểu</p>}
+              {!outOfStock && overStock && <p className="mt-1 text-[10px] font-medium text-rose-600">Vượt tồn kho xưởng ({maxQty})</p>}
+              {quantity > 0 && <p className="mt-2 border-t border-slate-100 pt-2 text-right text-xs font-bold text-slate-700">Tạm tính {(quantity * product.wholesalePrice).toLocaleString('vi-VN')} đ</p>}
             </div>
           </article>;
         })}

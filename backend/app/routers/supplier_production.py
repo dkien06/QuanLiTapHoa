@@ -13,6 +13,9 @@ from app.models.product import Product
 from app.models.store import Store
 from app.models.supplier_production import SupplierProductionBatch
 from app.models.user import User
+from app.repository.notification import NotificationRepository
+from app.repository.user import UserRepository
+from app.services.notification import NotificationService
 from app.schemas.supplier_inventory import SupplierInventoryItem
 from app.schemas.supplier_production import SupplierProductionBatchResponse, SupplierProductionRequest
 
@@ -66,6 +69,11 @@ async def record_production_batch(
     if inventory is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm trong kho xưởng.")
 
+    if inventory.quantity + payload.quantity > 2_147_483_647:
+        raise HTTPException(
+            status_code=422,
+            detail="Tồn kho sau khi ghi nhận sản xuất vượt quá giới hạn cho phép.",
+        )
     inventory.quantity += payload.quantity
     db.add(SupplierProductionBatch(
         supplier_store_id=current_user.store_id,
@@ -74,6 +82,16 @@ async def record_production_batch(
         unit_production_cost=inventory.cost_price,
         recorded_by=current_user.id,
     ))
+    if isinstance(db, AsyncSession):
+        notification_service = NotificationService(
+            notification_repo=NotificationRepository(db),
+            user_repo=UserRepository(db),
+        )
+        await notification_service.sync_low_stock_state(
+            store_id=current_user.store_id,
+            inventory=inventory,
+            product_name=inventory.custom_name or inventory.product.original_name,
+        )
     await db.commit()
     await db.refresh(inventory)
     result = await db.execute(_inventory_query().where(StoreInventory.id == inventory.id))

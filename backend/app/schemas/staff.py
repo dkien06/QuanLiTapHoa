@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import UserRole
+from app.schemas.auth import _validate_password_bytes
 
 
 class StaffCreateRequest(BaseModel):
@@ -12,6 +13,11 @@ class StaffCreateRequest(BaseModel):
     password: str = Field(..., min_length=6, max_length=72, description="Mật khẩu đăng nhập")
     full_name: str = Field(..., min_length=2, max_length=100, description="Họ và tên nhân viên")
     phone: Optional[str] = Field(default=None, max_length=20, description="Số điện thoại nhân viên")
+
+    @field_validator("password")
+    @classmethod
+    def check_password_bytes(cls, value: str) -> str:
+        return _validate_password_bytes(value)
 
     @field_validator("username")
     @classmethod
@@ -47,6 +53,13 @@ class StaffUpdateRequest(BaseModel):
     phone: Optional[str] = Field(default=None, max_length=20, description="Số điện thoại mới")
     is_active: Optional[bool] = Field(default=None, description="Trạng thái hoạt động (khóa / mở khóa)")
     password: Optional[str] = Field(default=None, min_length=6, max_length=72, description="Mật khẩu đặt lại")
+
+    @field_validator("password")
+    @classmethod
+    def check_password_bytes(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return _validate_password_bytes(value)
 
     @field_validator("full_name")
     @classmethod

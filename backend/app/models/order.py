@@ -110,6 +110,7 @@ class SalesOrder(Base):
             name="fk_sale_cashier_same_store"
         ),
         CheckConstraint("total_amount >= 0", name="ck_sales_total_positive"),
+        CheckConstraint("discount_amount >= 0", name="ck_sales_discount_non_negative"),
         Index("idx_sales_store_created", "store_id", text("created_at DESC")),
     )
 

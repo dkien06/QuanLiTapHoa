@@ -69,7 +69,11 @@ class AnalyticsRepository:
             "total_revenue": total_revenue,
             "total_discount": Decimal(str(sales["total_discount"])),
             "total_orders": int(sales["total_orders"] or 0),
-            "average_order_value": total_revenue / int(sales["total_orders"]) if sales["total_orders"] else Decimal("0.00"),
+            "average_order_value": (
+                (total_revenue / int(sales["total_orders"])).quantize(Decimal("0.01"))
+                if sales["total_orders"]
+                else Decimal("0.00")
+            ),
             "total_purchase_cost": total_purchase_cost,
             "estimated_period_profit": total_revenue - total_purchase_cost,
         }
@@ -288,9 +292,10 @@ class AnalyticsRepository:
         """
         Thống kê số lượng mặt hàng khác biệt đã bán theo từng ngành hàng/category.
         """
+        category_label = func.coalesce(StoreCategory.name, "Chưa phân loại")
         stmt = (
             select(
-                func.coalesce(StoreCategory.name, "Chưa phân loại").label("category_name"),
+                category_label.label("category_name"),
                 func.count(func.distinct(SalesOrderItem.product_id)).label("distinct_count"),
                 func.coalesce(
                     func.sum(SalesOrderItem.quantity * SalesOrderItem.unit_price),
@@ -321,7 +326,7 @@ class AnalyticsRepository:
             stmt = stmt.where(SalesOrder.created_at <= end_date)
 
         stmt = (
-            stmt.group_by(StoreCategory.name)
+            stmt.group_by(category_label)
             .order_by(func.count(func.distinct(SalesOrderItem.product_id)).desc())
         )
 

@@ -76,7 +76,8 @@ const mapApiOrder = (order: PurchaseOrderApiResponse): PurchaseOrderRecord => ({
     subtotal: Number(item.subtotal),
   })),
   totalAmount: Number(order.total_amount),
-  note: order.cancellation_reason ? `Lý do hủy: ${order.cancellation_reason}` : order.note || undefined,
+  note: order.note || undefined,
+  cancellationReason: order.cancellation_reason || undefined,
   createdAt: order.created_at,
   receivedAt: order.received_at || undefined,
 });
@@ -110,6 +111,7 @@ export const purchaseOrderService = {
         minOrderQuantity: item.min_order_quantity,
         categoryName: item.category_name || '',
         imageUrl: resolveAssetUrl(item.image_url) || null,
+        availableQuantity: item.available_quantity,
       })),
     }));
   },

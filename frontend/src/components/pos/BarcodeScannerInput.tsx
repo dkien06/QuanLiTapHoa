@@ -73,7 +73,7 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
             setIsDropdownOpen(true);
             setFeedbackMessage({
               type: 'error',
-              text: error instanceof Error ? error.message : 'Không thể tìm sản phẩm trong kho.',
+              text: getApiErrorMessage(error, 'Không thể tìm sản phẩm trong kho.'),
             });
           });
       }, MOCK_MODE ? 0 : 220);
@@ -161,8 +161,7 @@ export const BarcodeScannerInput = forwardRef<BarcodeScannerInputRef, BarcodeSca
             message: 'Đã thêm vào giỏ hàng',
           };
         } catch (error: unknown) {
-          const message =
-            error instanceof Error ? error.message : 'Không thể tra cứu sản phẩm trong kho.';
+          const message = getApiErrorMessage(error, 'Không thể tra cứu sản phẩm trong kho.');
           setFeedbackMessage({ type: 'error', text: message });
           return {
             status: 'error',

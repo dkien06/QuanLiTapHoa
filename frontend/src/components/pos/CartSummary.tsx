@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { CartSummaryData, DiscountType } from '../../types/pos';
 import { Tag, ArrowRight, ShieldCheck, Banknote, QrCode } from 'lucide-react';
 
@@ -17,14 +17,12 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
   isDisabled,
   allowTransfer = true,
 }) => {
-  const [discountInput, setDiscountInput] = useState<string>('0');
-  const [discountType, setDiscountType] = useState<DiscountType>('FIXED');
+  const discountType = summary.discountType;
+  const discountInput = summary.discount > 0 ? String(summary.discount) : '';
 
   const handleApplyDiscount = (val: string, type: DiscountType) => {
-    setDiscountInput(val);
-    setDiscountType(type);
-    const num = parseFloat(val) || 0;
-    onUpdateDiscount(Math.max(0, num), type);
+    const num = parseFloat(val);
+    onUpdateDiscount(Number.isFinite(num) && num > 0 ? num : 0, type);
   };
 
   return (

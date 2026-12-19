@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -14,6 +14,7 @@ from app.core.dependencies import (
     require_owner,
     require_store_owner,
 )
+from app.models.category_mapping import CategoryMappingRequest
 from app.models.user import User
 from app.models.enums import StoreType
 from app.models.manual_purchase import ManualPurchaseReceipt
@@ -44,6 +45,18 @@ from app.schemas.inventory import (
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 
+MAX_INT32 = 2_147_483_647
+MAX_MONEY = Decimal("999999999999.99")
+REPORT_TIMEZONE = timezone(timedelta(hours=7))
+
+
+def _normalize_dt(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=REPORT_TIMEZONE)
+    return dt
+
 
 @router.get("/manual-imports", response_model=ManualImportHistoryResponse)
 async def list_manual_imports(
@@ -54,11 +67,19 @@ async def list_manual_imports(
     current_user: User = Depends(require_grocery_owner),
     db: AsyncSession = Depends(get_db),
 ) -> ManualImportHistoryResponse:
+    norm_start = _normalize_dt(start_date)
+    norm_end = _normalize_dt(end_date)
+    if norm_start is not None and norm_end is not None and norm_start > norm_end:
+        raise HTTPException(
+            status_code=422,
+            detail="Ngày bắt đầu không được lớn hơn ngày kết thúc.",
+        )
+
     base = select(ManualPurchaseReceipt).where(ManualPurchaseReceipt.store_id == current_user.store_id)
-    if start_date is not None:
-        base = base.where(ManualPurchaseReceipt.received_at >= start_date)
-    if end_date is not None:
-        base = base.where(ManualPurchaseReceipt.received_at <= end_date)
+    if norm_start is not None:
+        base = base.where(ManualPurchaseReceipt.received_at >= norm_start)
+    if norm_end is not None:
+        base = base.where(ManualPurchaseReceipt.received_at <= norm_end)
     total = await db.scalar(select(func.count()).select_from(base.subquery())) or 0
     receipts = (await db.scalars(
         base.order_by(ManualPurchaseReceipt.received_at.desc())
@@ -129,50 +150,72 @@ async def create_manual_import(
     if not supplier_name or not product_name or not barcode:
         raise HTTPException(status_code=422, detail="Nhà cung cấp, tên sản phẩm và barcode không được để trống.")
 
-    product = await db.scalar(select(Product).where(Product.barcode == barcode).with_for_update())
-    if product is None:
-        product = Product(barcode=barcode, original_name=product_name)
-        db.add(product)
-        await db.flush()
-
-    inventory = await db.scalar(
-        select(StoreInventory)
-        .where(StoreInventory.store_id == current_user.store_id, StoreInventory.product_id == product.id)
-        .with_for_update()
-    )
     unit_cost = payload.cost_price
     total_amount = (unit_cost * payload.quantity).quantize(Decimal("0.01"))
-    if inventory is None:
-        inventory = StoreInventory(
+    if total_amount > MAX_MONEY:
+        raise HTTPException(
+            status_code=422,
+            detail="Tổng giá trị phiếu nhập vượt quá giới hạn cho phép.",
+        )
+
+    try:
+        product = await db.scalar(select(Product).where(Product.barcode == barcode).with_for_update())
+        if product is None:
+            product = Product(barcode=barcode, original_name=product_name)
+            db.add(product)
+            await db.flush()
+
+        inventory = await db.scalar(
+            select(StoreInventory)
+            .where(StoreInventory.store_id == current_user.store_id, StoreInventory.product_id == product.id)
+            .with_for_update()
+        )
+        if inventory is None:
+            inventory = StoreInventory(
+                store_id=current_user.store_id,
+                product_id=product.id,
+                custom_name=product_name if product_name != product.original_name else None,
+                quantity=payload.quantity,
+                cost_price=unit_cost,
+                selling_price=payload.selling_price if payload.selling_price is not None else unit_cost,
+                low_stock_threshold=store.default_low_stock_threshold,
+            )
+            db.add(inventory)
+        else:
+            if inventory.quantity + payload.quantity > MAX_INT32:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Tồn kho sau khi nhập vượt quá giới hạn cho phép.",
+                )
+            inventory.quantity += payload.quantity
+            inventory.cost_price = unit_cost
+            inventory.custom_name = product_name if product_name != product.original_name else None
+            if payload.selling_price is not None:
+                inventory.selling_price = payload.selling_price
+
+        receipt = ManualPurchaseReceipt(
             store_id=current_user.store_id,
             product_id=product.id,
-            custom_name=product_name if product_name != product.original_name else None,
+            supplier_name=supplier_name,
             quantity=payload.quantity,
-            cost_price=unit_cost,
-            selling_price=payload.selling_price if payload.selling_price is not None else unit_cost,
-            low_stock_threshold=store.default_low_stock_threshold,
+            unit_cost=unit_cost,
+            total_amount=total_amount,
+            recorded_by=current_user.id,
+            received_at=datetime.now(timezone.utc),
+            note=payload.note.strip() if payload.note else None,
         )
-        db.add(inventory)
-    else:
-        inventory.quantity += payload.quantity
-        inventory.cost_price = unit_cost
-        inventory.custom_name = product_name if product_name != product.original_name else None
-        if payload.selling_price is not None:
-            inventory.selling_price = payload.selling_price
-
-    receipt = ManualPurchaseReceipt(
-        store_id=current_user.store_id,
-        product_id=product.id,
-        supplier_name=supplier_name,
-        quantity=payload.quantity,
-        unit_cost=unit_cost,
-        total_amount=total_amount,
-        recorded_by=current_user.id,
-        received_at=datetime.now(timezone.utc),
-        note=payload.note.strip() if payload.note else None,
-    )
-    db.add(receipt)
-    try:
+        db.add(receipt)
+        if isinstance(db, AsyncSession):
+            await db.flush()
+            notification_service = NotificationService(
+                notification_repo=NotificationRepository(db),
+                user_repo=UserRepository(db),
+            )
+            await notification_service.sync_low_stock_state(
+                store_id=current_user.store_id,
+                inventory=inventory,
+                product_name=inventory.custom_name or product.original_name,
+            )
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
@@ -218,6 +261,8 @@ async def update_inventory_item(
         next_quantity = payload.quantity if payload.mode == "absolute" else item.quantity + payload.quantity
         if next_quantity < 0:
             raise HTTPException(status_code=422, detail="Tồn kho sau điều chỉnh không được âm.")
+        if next_quantity > MAX_INT32:
+            raise HTTPException(status_code=422, detail="Tồn kho sau điều chỉnh vượt quá giới hạn cho phép.")
         item.quantity = next_quantity
     if payload.selling_price is not None:
         item.selling_price = payload.selling_price
@@ -237,12 +282,12 @@ async def update_inventory_item(
         item.store_category_id = payload.category_id
         item.store_category = category
     stock_or_threshold_changed = payload.quantity is not None or payload.min_stock_alert is not None
-    if stock_or_threshold_changed and item.quantity <= item.low_stock_threshold:
+    if stock_or_threshold_changed:
         notification_service = NotificationService(
             notification_repo=NotificationRepository(db),
             user_repo=UserRepository(db),
         )
-        await notification_service.notify_low_stock(
+        await notification_service.sync_low_stock_state(
             store_id=current_user.store_id,
             inventory=item,
             product_name=item.custom_name or item.product.original_name,
@@ -349,8 +394,25 @@ async def delete_store_category(
     count = await db.scalar(select(func.count(StoreInventory.id)).where(StoreInventory.store_id == current_user.store_id, StoreInventory.store_category_id == category_id)) or 0
     if count:
         raise HTTPException(status_code=409, detail="Không thể xóa danh mục đang có sản phẩm. Hãy gỡ danh mục khỏi các sản phẩm trước.")
-    await db.delete(category)
-    await db.commit()
+    mapping_count = await db.scalar(
+        select(func.count(CategoryMappingRequest.id)).where(
+            CategoryMappingRequest.store_category_id == category_id
+        )
+    ) or 0
+    if mapping_count:
+        raise HTTPException(
+            status_code=409,
+            detail="Không thể xóa danh mục đang có yêu cầu ánh xạ danh mục.",
+        )
+    try:
+        await db.delete(category)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Không thể xóa danh mục đang được sử dụng.",
+        ) from exc
 
 
 @router.get("", response_model=InventoryListResponse)

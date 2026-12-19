@@ -4,6 +4,7 @@ import type { RegisterCredentials, AuthError } from '../../types/auth';
 import { authService } from '../../services/authService';
 import { AuthLayout } from '../../components/auth/AuthLayout';
 import { RegisterForm } from '../../components/auth/RegisterForm';
+import { getDefaultRoute } from '../../utils/roleRouting';
 import { AlertCircle } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
@@ -16,7 +17,7 @@ export const RegisterPage: React.FC = () => {
     // Kiểm tra nếu đã có phiên đăng nhập hợp lệ
     const user = authService.getStoredUser();
     if (user && localStorage.getItem('token')) {
-      navigate('/dashboard', { replace: true });
+      navigate(getDefaultRoute(user), { replace: true });
     }
   }, [navigate]);
 

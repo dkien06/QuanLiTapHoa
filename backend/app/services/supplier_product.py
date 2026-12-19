@@ -64,33 +64,52 @@ class SupplierProductService:
 
         image_path: Path | None = None
         committed = False
+        reused_existing_product = False
         try:
-            existing_product_id = await self.db.scalar(
-                select(Product.id).where(Product.barcode == barcode)
+            existing_product = await self.db.scalar(
+                select(Product).where(Product.barcode == barcode)
             )
-            if existing_product_id is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Mã vạch này đã tồn tại trên hệ thống. Vui lòng sử dụng mã vạch khác.",
+            if existing_product is not None:
+                existing_inv_id = await self.db.scalar(
+                    select(StoreInventory.id).where(
+                        StoreInventory.store_id == supplier_store_id,
+                        StoreInventory.product_id == existing_product.id,
+                    )
                 )
+                if existing_inv_id is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Sản phẩm có mã vạch này đã tồn tại trong kho xưởng của bạn.",
+                    )
+                product = existing_product
+                reused_existing_product = True
+                if not product.description and description:
+                    product.description = description
+                if getattr(product, "category_id", None) is None:
+                    product.category = category
+            else:
+                product = Product(
+                    barcode=barcode,
+                    original_name=name,
+                    description=description,
+                    category=category,
+                )
+                self.db.add(product)
+                await self.db.flush()
 
-            product = Product(
-                barcode=barcode,
-                original_name=name,
-                description=description,
-                category=category,
-            )
-            self.db.add(product)
-            await self.db.flush()
-
-            image_url = None
-            if image is not None:
+            if image is not None and (not reused_existing_product or not product.image_url):
                 image_url, image_path = await save_product_image(image)
                 product.image_url = image_url
 
+            custom_name = (
+                name
+                if reused_existing_product and name != product.original_name
+                else None
+            )
             inventory = StoreInventory(
                 store_id=supplier_store_id,
                 product_id=product.id,
+                custom_name=custom_name,
                 quantity=first_batch_quantity,
                 selling_price=wholesale_price,
                 cost_price=production_cost,
@@ -115,7 +134,7 @@ class SupplierProductService:
             return SupplierProductCreateResponse(
                 product_id=product.id,
                 barcode=product.barcode,
-                name=product.original_name,
+                name=inventory.custom_name or product.original_name,
                 category_name=category.name,
                 supplier_category_name=store_category.name,
                 production_cost=inventory.cost_price,
@@ -123,7 +142,7 @@ class SupplierProductService:
                 image_url=product.image_url,
                 wholesale_price=inventory.selling_price,
                 stock_quantity=inventory.quantity,
-                reused_existing_product=False,
+                reused_existing_product=reused_existing_product,
             )
         except IntegrityError as exc:
             await self.db.rollback()
@@ -131,7 +150,7 @@ class SupplierProductService:
                 image_path.unlink(missing_ok=True)
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Mã vạch này đã tồn tại trên hệ thống. Vui lòng sử dụng mã vạch khác.",
+                detail="Sản phẩm có mã vạch này đã tồn tại trong kho xưởng của bạn.",
             ) from exc
         except Exception:
             await self.db.rollback()

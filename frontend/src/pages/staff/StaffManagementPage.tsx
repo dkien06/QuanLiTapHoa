@@ -161,6 +161,10 @@ export const StaffManagementPage: React.FC = () => {
       setCreateError('Mật khẩu phải có ít nhất 6 ký tự.');
       return;
     }
+    if (new TextEncoder().encode(createPassword).length > 72) {
+      setCreateError('Mật khẩu không được vượt quá 72 byte UTF-8.');
+      return;
+    }
 
     setIsCreating(true);
     try {
@@ -197,6 +201,10 @@ export const StaffManagementPage: React.FC = () => {
     }
     if (editPassword && editPassword.length < 6) {
       setEditError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (editPassword && new TextEncoder().encode(editPassword).length > 72) {
+      setEditError('Mật khẩu mới không được vượt quá 72 byte UTF-8.');
       return;
     }
 
@@ -278,10 +286,7 @@ export const StaffManagementPage: React.FC = () => {
         {/* Header action bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
-              {isSupplier ? 'Xưởng / Nhà cung ứng' : 'Cửa hàng tạp hóa'} · Phân quyền RBAC
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
+            <h1 className="text-2xl font-bold text-slate-900">
               Quản lý tài khoản nhân viên
             </h1>
             <p className="mt-1 text-xs text-slate-500">

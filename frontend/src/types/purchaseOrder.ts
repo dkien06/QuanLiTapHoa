@@ -18,6 +18,7 @@ export interface SupplierProduct {
   categoryName: string;
   description?: string;
   imageUrl?: string | null;
+  availableQuantity?: number;
 }
 
 export interface Supplier {
@@ -73,6 +74,7 @@ export interface PurchaseOrderRecord {
   }>;
   totalAmount: number;
   note?: string;
+  cancellationReason?: string;
   createdAt: string;
   receivedAt?: string;
 }

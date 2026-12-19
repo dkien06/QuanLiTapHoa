@@ -37,6 +37,9 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
     storeAddress: '',
   });
 
+  const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const mergedErrors = { ...fieldErrors, ...localErrors };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -47,7 +50,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({
+    const trimmed = {
       ...formData,
       username: formData.username.trim(),
       fullName: formData.fullName.trim(),
@@ -55,7 +58,26 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       storeName: formData.storeName.trim(),
       storePhone: formData.storePhone.trim(),
       storeAddress: formData.storeAddress.trim(),
-    });
+    };
+    const nextErrors: Record<string, string> = {};
+    if (trimmed.fullName.length < 2) nextErrors.fullName = 'Họ và tên phải có ít nhất 2 ký tự.';
+    if (trimmed.username.length < 3 || /\s/.test(trimmed.username)) {
+      nextErrors.username = 'Tên đăng nhập tối thiểu 3 ký tự và không chứa khoảng trắng.';
+    }
+    if (trimmed.password.length < 6 || trimmed.password.length > 72) {
+      nextErrors.password = 'Mật khẩu phải có từ 6 đến 72 ký tự.';
+    } else if (new TextEncoder().encode(trimmed.password).length > 72) {
+      nextErrors.password = 'Mật khẩu không được vượt quá 72 byte UTF-8.';
+    }
+    if (trimmed.storeName.length < 2) {
+      nextErrors.storeName = 'Tên cơ sở phải có ít nhất 2 ký tự.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setLocalErrors(nextErrors);
+      return;
+    }
+    setLocalErrors({});
+    onSubmit(trimmed);
   };
 
   const isGrocery = formData.storeType === 'GROCERY';
@@ -124,20 +146,22 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                 type="text"
                 name="fullName"
                 required
+                minLength={2}
+                maxLength={100}
                 value={formData.fullName}
                 onChange={handleChange}
                 placeholder={MOCK_FORM_EXAMPLES.fullName}
                 className={`w-full pl-9 pr-3 py-2 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white text-slate-800 text-xs transition-all ${
-                  fieldErrors.fullName
+                  mergedErrors.fullName
                     ? 'border-red-400 focus:ring-red-500 bg-red-50/40'
                     : 'border-slate-200 focus:ring-blue-500'
                 }`}
               />
             </div>
-            {fieldErrors.fullName && (
+            {mergedErrors.fullName && (
               <p className="mt-1 text-[11px] text-red-600 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
-                <span>{fieldErrors.fullName}</span>
+                <span>{mergedErrors.fullName}</span>
               </p>
             )}
           </div>
@@ -154,6 +178,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                 type="tel"
                 name="phone"
                 required
+                maxLength={20}
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder={MOCK_FORM_EXAMPLES.phone}
@@ -186,21 +211,23 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                 type="text"
                 name="username"
                 required
+                minLength={3}
+                maxLength={50}
                 autoComplete="username"
                 value={formData.username}
                 onChange={handleChange}
                 placeholder={isGrocery ? MOCK_FORM_EXAMPLES.groceryUsername : MOCK_FORM_EXAMPLES.supplierUsername}
                 className={`w-full pl-9 pr-3 py-2 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white text-slate-800 text-xs transition-all ${
-                  fieldErrors.username
+                  mergedErrors.username
                     ? 'border-red-400 focus:ring-red-500 bg-red-50/40'
                     : 'border-slate-200 focus:ring-blue-500'
                 }`}
               />
             </div>
-            {fieldErrors.username && (
+            {mergedErrors.username && (
               <p className="mt-1 text-[11px] text-red-600 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
-                <span>{fieldErrors.username}</span>
+                <span>{mergedErrors.username}</span>
               </p>
             )}
           </div>
@@ -217,21 +244,23 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                 type="password"
                 name="password"
                 required
+                minLength={6}
+                maxLength={72}
                 autoComplete="new-password"
                 value={formData.password}
                 onChange={handleChange}
                 placeholder="Mật khẩu bảo mật"
                 className={`w-full pl-9 pr-3 py-2 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white text-slate-800 text-xs transition-all ${
-                  fieldErrors.password
+                  mergedErrors.password
                     ? 'border-red-400 focus:ring-red-500 bg-red-50/40'
                     : 'border-slate-200 focus:ring-blue-500'
                 }`}
               />
             </div>
-            {fieldErrors.password && (
+            {mergedErrors.password && (
               <p className="mt-1 text-[11px] text-red-600 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
-                <span>{fieldErrors.password}</span>
+                <span>{mergedErrors.password}</span>
               </p>
             )}
           </div>
@@ -258,20 +287,22 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                 type="text"
                 name="storeName"
                 required
+                minLength={2}
+                maxLength={150}
                 value={formData.storeName}
                 onChange={handleChange}
                 placeholder={isGrocery ? MOCK_FORM_EXAMPLES.groceryStoreName : MOCK_FORM_EXAMPLES.supplierStoreName}
                 className={`w-full pl-9 pr-3 py-2 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 focus:bg-white text-slate-800 text-xs transition-all ${
-                  fieldErrors.storeName
+                  mergedErrors.storeName
                     ? 'border-red-400 focus:ring-red-500 bg-red-50/40'
                     : 'border-slate-200 focus:ring-blue-500'
                 }`}
               />
             </div>
-            {fieldErrors.storeName && (
+            {mergedErrors.storeName && (
               <p className="mt-1 text-[11px] text-red-600 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
-                <span>{fieldErrors.storeName}</span>
+                <span>{mergedErrors.storeName}</span>
               </p>
             )}
           </div>
@@ -288,6 +319,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                 type="tel"
                 name="storePhone"
                 required
+                maxLength={20}
                 value={formData.storePhone}
                 onChange={handleChange}
                 placeholder={MOCK_FORM_EXAMPLES.phone}
@@ -319,6 +351,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
               type="text"
               name="storeAddress"
               required
+              maxLength={500}
               value={formData.storeAddress}
               onChange={handleChange}
               placeholder={

@@ -216,7 +216,9 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ user
 
     const isSupplier = user?.storeType === 'SUPPLIER';
     if (item.type === 'LOW_STOCK') {
-      navigate(isSupplier ? '/supplier/inventory' : '/inventory');
+      if (user?.role === 'OWNER') {
+        navigate(isSupplier ? '/supplier/inventory' : '/inventory');
+      }
     } else if (item.type === 'PO_STATUS_CHANGED') {
       navigate(isSupplier ? '/supplier/orders' : '/store/orders');
     }

@@ -2,6 +2,9 @@
 ALTER TABLE sales_orders
 ADD COLUMN IF NOT EXISTS discount_amount numeric(14, 2) NOT NULL DEFAULT 0
 CHECK (discount_amount >= 0);
+ALTER TABLE products
+ADD COLUMN IF NOT EXISTS category_id uuid;
+
 DO $$
 BEGIN
     IF NOT EXISTS (

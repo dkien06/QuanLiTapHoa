@@ -88,10 +88,14 @@ const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
 
   // Xử lý sao chép thông tin chuyển khoản
   const handleCopy = (text: string, fieldName: string) => {
-    navigator.clipboard.writeText(text).then(() => {
-      setCopiedField(fieldName);
-      setTimeout(() => setCopiedField(null), 2000);
-    });
+    if (!navigator.clipboard?.writeText) return;
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopiedField(fieldName);
+        setTimeout(() => setCopiedField(null), 2000);
+      })
+      .catch(() => {});
   };
 
   // Xác nhận thanh toán

@@ -72,7 +72,7 @@ export const playScannerBeep = () => {
       sharedAudioContext = new AudioContextClass();
     }
     if (sharedAudioContext.state === 'suspended') {
-      void sharedAudioContext.resume();
+      sharedAudioContext.resume().catch(() => {});
     }
     const ctx = sharedAudioContext;
     const osc = ctx.createOscillator();
@@ -169,10 +169,13 @@ export const posService = {
       const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
       const finalTotal = Number(data.total_amount);
       const discountAmount = Number(data.discount_amount);
+      const shortOrderCode = `HD-${data.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+      const isTransfer = data.payment_method === 'TRANSFER';
+      const activeBank = isTransfer ? order.bankInfo || DEFAULT_BANK_CONFIG : undefined;
       const finalOrder: SaleOrderDraft = {
         ...order,
         id: data.id,
-        orderCode: data.id,
+        orderCode: shortOrderCode,
         createdAt: data.created_at,
         items,
         summary: {
@@ -185,8 +188,10 @@ export const posService = {
             : 0,
         },
         paymentMethod: data.payment_method,
-        bankInfo: undefined,
-        qrPayloadUrl: undefined,
+        bankInfo: activeBank,
+        qrPayloadUrl: isTransfer && activeBank
+          ? generateVietQRUrl(activeBank, finalTotal, order.orderCode || shortOrderCode)
+          : undefined,
       };
 
       return { success: true, message: 'Thanh toán đơn hàng thành công!', order: finalOrder };
