@@ -256,7 +256,7 @@ export function StoreStatisticPage({ user, onLogout }: { user: User; onLogout: (
         subtotal: item.subtotal,
         stockQuantity: 0,
       })),
-      summary: { itemCount: sale.items.length, totalQuantity, subtotal, discount: sale.discount_amount, discountType: 'FIXED', discountAmount: sale.discount_amount, finalTotal: sale.total_amount, customerPaid: sale.total_amount, changeAmount: 0 },
+      summary: { itemCount: sale.items.length, totalQuantity, subtotal, discount: sale.discount_amount, discountType: 'FIXED', discountAmount: sale.discount_amount, finalTotal: sale.total_amount },
       paymentMethod: sale.payment_method || 'CASH',
       cashierName: sale.cashier_name || 'Thu ngân',
       storeName: user.storeName,

@@ -31,18 +31,9 @@ export interface CartSummaryData {
   discountType: DiscountType;
   discountAmount: number; // Số tiền được giảm thực tế
   finalTotal: number; // Tổng tiền phải thanh toán
-  customerPaid: number; // Số tiền khách đưa
-  changeAmount: number; // Tiền thối lại cho khách
 }
 
-export type PaymentMethod = 'CASH' | 'TRANSFER' | 'QR';
-
-export interface BankConfig {
-  bankId: string; // VD: 'ICB', 'VCB', 'MB'
-  bankName: string; // VD: 'Vietcombank', 'MBBank'
-  accountNo: string; // Số tài khoản
-  accountName: string; // Tên chủ tài khoản
-}
+export type PaymentMethod = 'CASH' | 'TRANSFER';
 
 export interface SaleOrderDraft {
   id: string;
@@ -55,8 +46,6 @@ export interface SaleOrderDraft {
   storeName: string;
   storeAddress: string;
   customerNote?: string;
-  bankInfo?: BankConfig;
-  qrPayloadUrl?: string;
 }
 
 export interface CreateOrderResult {

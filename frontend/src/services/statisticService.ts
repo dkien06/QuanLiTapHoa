@@ -65,7 +65,7 @@ const toHistoryItem = (order: SaleOrderDraft): SalesHistoryItem => ({
   cashier_name: order.cashierName,
   total_amount: order.summary.finalTotal,
   discount_amount: order.summary.discountAmount,
-  payment_method: order.paymentMethod === 'TRANSFER' || order.paymentMethod === 'QR' ? 'TRANSFER' : 'CASH',
+  payment_method: order.paymentMethod === 'TRANSFER' ? 'TRANSFER' : 'CASH',
   created_at: order.createdAt,
   items: order.items.map((item) => ({
     product_id: item.productId,

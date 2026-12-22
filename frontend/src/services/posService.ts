@@ -1,5 +1,5 @@
-import type { Product, SaleOrderDraft, BankConfig, CreateOrderResult } from '../types/pos';
-import { MOCK_BANK_CONFIG, MOCK_MODE, requireMockMode } from '../mock/mockConfig';
+import type { Product, SaleOrderDraft, CreateOrderResult } from '../types/pos';
+import { MOCK_MODE, requireMockMode } from '../mock/mockConfig';
 import { MOCK_ACTIVE_PRODUCTS } from '../mock/mockProducts';
 import api, { resolveAssetUrl } from './api';
 
@@ -44,21 +44,6 @@ const mapSuggestion = (item: InventorySuggestionApiItem): Product => ({
   categoryName: item.category_name || undefined,
   imageUrl: resolveAssetUrl(item.image_url),
 });
-
-// Re-export từ mockConfig để các module khác vẫn có thể import qua posService
-export const DEFAULT_BANK_CONFIG: BankConfig = MOCK_BANK_CONFIG;
-
-// Hàm sinh URL ảnh mã VietQR động theo chuẩn mở Napas/VietQR
-export const generateVietQRUrl = (
-  bank: BankConfig,
-  amount: number,
-  orderCode: string
-): string => {
-  const cleanAmount = Math.max(0, Math.round(amount));
-  const encodedName = encodeURIComponent(bank.accountName);
-  const encodedInfo = encodeURIComponent(orderCode);
-  return `https://img.vietqr.io/image/${bank.bankId}-${bank.accountNo}-compact2.png?amount=${cleanAmount}&addInfo=${encodedInfo}&accountName=${encodedName}`;
-};
 
 // Re-export từ mockProducts.ts để các module khác vẫn import được qua posService
 let sharedAudioContext: AudioContext | null = null;
@@ -170,8 +155,6 @@ export const posService = {
       const finalTotal = Number(data.total_amount);
       const discountAmount = Number(data.discount_amount);
       const shortOrderCode = `HD-${data.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
-      const isTransfer = data.payment_method === 'TRANSFER';
-      const activeBank = isTransfer ? order.bankInfo || DEFAULT_BANK_CONFIG : undefined;
       const finalOrder: SaleOrderDraft = {
         ...order,
         id: data.id,
@@ -183,15 +166,8 @@ export const posService = {
           subtotal,
           discountAmount,
           finalTotal,
-          changeAmount: order.paymentMethod === 'CASH'
-            ? Math.max(0, order.summary.customerPaid - finalTotal)
-            : 0,
         },
         paymentMethod: data.payment_method,
-        bankInfo: activeBank,
-        qrPayloadUrl: isTransfer && activeBank
-          ? generateVietQRUrl(activeBank, finalTotal, order.orderCode || shortOrderCode)
-          : undefined,
       };
 
       return { success: true, message: 'Thanh toán đơn hàng thành công!', order: finalOrder };
@@ -199,20 +175,7 @@ export const posService = {
 
     await new Promise((resolve) => setTimeout(resolve, 350));
 
-    // Đảm bảo thông tin ngân hàng và link VietQR
-    const finalOrder: SaleOrderDraft = {
-      ...order,
-      bankInfo: order.bankInfo || DEFAULT_BANK_CONFIG,
-      qrPayloadUrl:
-        order.qrPayloadUrl ||
-        (order.paymentMethod === 'TRANSFER' || order.paymentMethod === 'QR'
-          ? generateVietQRUrl(
-              order.bankInfo || DEFAULT_BANK_CONFIG,
-              order.summary.finalTotal,
-              order.orderCode
-            )
-          : undefined),
-    };
+    const finalOrder: SaleOrderDraft = { ...order };
 
     // Lưu vào lịch sử đơn hàng trong localStorage
     try {

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CartSummaryData, DiscountType } from '../../types/pos';
-import { Tag, ArrowRight, ShieldCheck, Banknote, QrCode } from 'lucide-react';
+import { Tag, ArrowRight, ShieldCheck, Banknote, CreditCard } from 'lucide-react';
 
 interface CartSummaryProps {
   summary: CartSummaryData;
@@ -97,7 +97,7 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
             <p className="text-xs font-bold uppercase tracking-wider text-blue-950">
               Tổng Cần Thu
             </p>
-            <p className="text-xs text-blue-700 font-medium">Tiền mặt / VietQR</p>
+            <p className="text-xs text-blue-700 font-medium">Tiền mặt / Chuyển khoản</p>
           </div>
           <div className="text-right">
             <span className="text-2xl font-black text-blue-700 font-mono tabular-nums tracking-tight">
@@ -116,7 +116,7 @@ export const CartSummary: React.FC<CartSummaryProps> = ({
             <Banknote className="w-3.5 h-3.5 text-blue-600" /> Tiền mặt
           </span>
           {allowTransfer && <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200">
-            <QrCode className="w-3.5 h-3.5 text-emerald-600" /> VietQR
+            <CreditCard className="w-3.5 h-3.5 text-emerald-600" /> Chuyển khoản
           </span>}
         </div>
       </div>

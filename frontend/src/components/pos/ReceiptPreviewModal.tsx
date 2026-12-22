@@ -200,33 +200,14 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
                 <div className="flex justify-between">
                   <span>Hình thức thanh toán:</span>
                   <strong className="text-slate-900">
-                    {order.paymentMethod === 'CASH'
-                      ? 'TIỀN MẶT'
-                      : order.paymentMethod === 'TRANSFER'
-                      ? 'CHUYỂN KHOẢN VIETQR'
-                      : 'QUÉT MÃ QR'}
+                    {order.paymentMethod === 'CASH' ? 'TIỀN MẶT' : 'CHUYỂN KHOẢN'}
                   </strong>
                 </div>
 
-                {order.paymentMethod === 'CASH' ? (
-                  <>
-                    <div className="flex justify-between">
-                      <span>Tiền khách đưa:</span>
-                      <span>{order.summary.customerPaid.toLocaleString('vi-VN')} đ</span>
-                    </div>
-                    <div className="flex justify-between font-bold text-slate-800 pt-0.5">
-                      <span>Tiền thối lại:</span>
-                      <span className="text-blue-700 font-black">
-                        {order.summary.changeAmount.toLocaleString('vi-VN')} đ
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex justify-between text-emerald-700 font-semibold">
-                    <span>Trạng thái:</span>
-                    <span>Đã nhận đủ tiền</span>
-                  </div>
-                )}
+                <div className="flex justify-between text-emerald-700 font-semibold">
+                  <span>Trạng thái:</span>
+                  <span>Đã thanh toán</span>
+                </div>
               </div>
 
               {/* Chân Bill & Lời Cảm Ơn */}

@@ -6,7 +6,6 @@ import type {
   CartSummaryData,
   DiscountType,
   PaymentMethod,
-  BankConfig,
   SaleOrderDraft,
 } from '../../types/pos';
 import { authService } from '../../services/authService';
@@ -111,8 +110,6 @@ export const PosPage: React.FC = () => {
       discountType,
       discountAmount,
       finalTotal,
-      customerPaid: finalTotal,
-      changeAmount: 0,
     };
   }, [cartItems, discount, discountType]);
 
@@ -230,9 +227,6 @@ export const PosPage: React.FC = () => {
   const handleConfirmPayment = useCallback(
     async (paymentData: {
       paymentMethod: PaymentMethod;
-      customerPaid: number;
-      changeAmount: number;
-      bankInfo?: BankConfig;
     }) => {
       if (cartItems.length === 0) return;
 
@@ -244,16 +238,11 @@ export const PosPage: React.FC = () => {
         orderCode: currentOrderCode,
         createdAt: new Date().toLocaleString('vi-VN'),
         items: [...cartItems],
-        summary: {
-          ...summary,
-          customerPaid: paymentData.customerPaid,
-          changeAmount: paymentData.changeAmount,
-        },
+        summary: { ...summary },
         paymentMethod: paymentData.paymentMethod,
         cashierName: currentUser?.fullName || 'Thu ngân',
         storeName: currentUser?.storeName || '',
         storeAddress: currentUser?.storeAddress || '',
-        bankInfo: paymentData.bankInfo,
       };
 
       try {

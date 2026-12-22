@@ -16,7 +16,6 @@
 // =======================================================
 
 import type { User } from '../types/auth';
-import type { BankConfig } from '../types/pos';
 
 // ── Bật/tắt mock mode ─────────────────────────────────
 /** true = dùng dữ liệu giả lập | false = gọi API thật */
@@ -102,16 +101,4 @@ export const MOCK_FORM_EXAMPLES = {
   supplierStoreName: 'Xưởng Nông Sản Việt',
   groceryAddress: '123 Nguyễn Trãi, Phường 2, Quận 5, TP.HCM',
   supplierAddress: 'Khu công nghiệp Tân Bình, TP.HCM',
-};
-
-// ── Cấu hình ngân hàng thụ hưởng ─────────────────────
-/**
- * Thông tin tài khoản ngân hàng dùng để sinh QR thanh toán VietQR.
- * Thay đổi khi test với tài khoản ngân hàng khác.
- */
-export const MOCK_BANK_CONFIG: BankConfig = {
-  bankId: 'VCB',
-  bankName: 'Vietcombank - TMCP Ngoại Thương VN',
-  accountNo: '9893456313816',
-  accountName: 'NGUYEN VAN AN - TIEM BINH AN',
 };
